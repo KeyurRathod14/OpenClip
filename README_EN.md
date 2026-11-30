@@ -361,6 +361,33 @@ Output goes to `clips_post_processed/`. The original language appears at the bot
 
 </details>
 
+<a id="karaoke-captions"></a>
+<details>
+<summary>🎤 Karaoke Captions (Optional)</summary>
+
+TikTok/Reels-style captions where each word lights up as it is spoken. In Streamlit, enable **Burn Subtitles** and set **Caption Mode** to **Karaoke**. On the CLI:
+
+```bash
+uv run python video_orchestrator.py --karaoke-captions "VIDEO_URL"
+
+# Pick a highlight colour and a sweep effect instead of instant per-word highlight
+uv run python video_orchestrator.py --karaoke-captions --karaoke-color cyan --karaoke-effect fill "VIDEO_URL"
+```
+
+**How it works:** after clips are cut, each clip is re-transcribed with Whisper using word-level timestamps. Working on the clip itself means karaoke captions work no matter where the original transcript came from (YouTube/Bilibili subtitles, Paraformer, or Whisper). Words are grouped into short, balanced lines and burned with libass karaoke tags, reusing the subtitle style preset, size, position and background box.
+
+**Notes:**
+
+- Requires ffmpeg with libass, like other subtitle burning
+- Adds roughly a few seconds per clip on CPU with the default `base` model. Set `KARAOKE_WHISPER_MODEL` (e.g. `small`, `turbo`) for more accurate words at the cost of speed
+- Word timings are cached next to each clip as `<clip>.words.json`; re-runs reuse them until the clip file changes
+- Karaoke captions show the spoken language only, so `--subtitle-translation` is ignored in karaoke mode
+- If word timing fails for a clip (or no speech is detected), that clip falls back to normal line subtitles
+- The Clip Editor re-renders with line subtitles; karaoke is applied during the main processing run
+- Line length can be tuned with `KARAOKE_MAX_CHARS_PER_LINE` (default `32`; CJK characters count double) and `KARAOKE_MAX_LINE_SECONDS` (default `3.5`)
+
+</details>
+
 <a id="cookie-guidance"></a>
 ## 🍪 Cookie Guidance
 
@@ -431,6 +458,9 @@ Remote video downloads sometimes hit login checks, bot protection, or platform r
 | `--skip-cover` | Don't generate cover images | Off |
 | `--burn-subtitles` | Hard-burn SRT subtitles into clips, output to `clips_post_processed/` (requires ffmpeg with libass) | Off |
 | `--subtitle-translation` | Translate subtitles to this language before burning (e.g. `"Simplified Chinese"`); requires `--burn-subtitles` | None |
+| `--karaoke-captions` | Burn word-by-word highlighted [karaoke captions](#karaoke-captions) instead of sentence subtitles; implies `--burn-subtitles`, ignores `--subtitle-translation` | Off |
+| `--karaoke-color` | Karaoke highlight colour (`yellow`/`green`/`cyan`/`pink`/`orange`/`red`) | `yellow` |
+| `--karaoke-effect` | Karaoke highlight effect: `word` (each word lights up when it starts) or `fill` (sweeps across each word while spoken) | `word` |
 | `-f`, `--filename` | Custom output filename template | None |
 | `-v`, `--verbose` | Enable verbose logging | Off |
 | `--debug` | Enable debug mode (export full LLM prompts) | Off |

@@ -360,6 +360,33 @@ uv run python video_orchestrator.py \
 
 </details>
 
+<a id="karaoke-captions"></a>
+<details>
+<summary>🎤 卡拉OK逐词字幕（可选）</summary>
+
+抖音/Reels 风格字幕：说到哪个词，哪个词就高亮。在 Streamlit 中勾选 **将字幕烧录到片段中**，并把 **字幕模式** 设为 **卡拉OK**。命令行用法：
+
+```bash
+uv run python video_orchestrator.py --karaoke-captions "VIDEO_URL"
+
+# 指定高亮颜色，并使用逐字扫过效果
+uv run python video_orchestrator.py --karaoke-captions --karaoke-color cyan --karaoke-effect fill "VIDEO_URL"
+```
+
+**原理：** 片段剪辑完成后，用 Whisper 对每个片段重新转写并获取逐词时间戳。因为直接处理片段本身，所以无论原始字幕来自 YouTube/B站、Paraformer 还是 Whisper 都能使用。单词会被分成长度均衡的短行，并通过 libass 卡拉OK标签烧录，沿用当前字幕风格、大小、位置和背景框设置。
+
+**说明：**
+
+- 与普通字幕烧录一样，需要带 libass 的 ffmpeg
+- 使用默认 `base` 模型时，CPU 上每个片段大约增加几秒。可设置 `KARAOKE_WHISPER_MODEL`（如 `small`、`turbo`）以换取更准确的逐词识别
+- 逐词时间会缓存为片段旁的 `<clip>.words.json`，片段文件不变时重复运行会直接复用
+- 卡拉OK字幕只显示原语言，因此卡拉OK模式下会忽略 `--subtitle-translation`
+- 若某个片段逐词识别失败（或未检测到语音），该片段会自动回退为普通整句字幕
+- 片段编辑器重新渲染时使用普通整句字幕；卡拉OK效果在主处理流程中生成
+- 可通过 `KARAOKE_MAX_CHARS_PER_LINE`（默认 `32`，中日韩字符按 2 计）和 `KARAOKE_MAX_LINE_SECONDS`（默认 `3.5`）调整每行长度
+
+</details>
+
 <a id="cookie-guidance"></a>
 ## 🍪 Cookie 使用建议
 
@@ -430,6 +457,9 @@ uv run python video_orchestrator.py \
 | `--skip-cover` | 不生成封面图片 | 关 |
 | `--burn-subtitles` | 将 SRT 字幕烧录到视频中，输出到 `clips_post_processed/`（需要带 libass 的 ffmpeg） | 关 |
 | `--subtitle-translation` | 翻译字幕到指定语言后烧录（例如 `"Simplified Chinese"`），需同时开启 `--burn-subtitles` | 无 |
+| `--karaoke-captions` | 烧录逐词高亮的[卡拉OK字幕](#karaoke-captions)代替整句字幕；自动开启 `--burn-subtitles`，并忽略 `--subtitle-translation` | 关 |
+| `--karaoke-color` | 卡拉OK高亮颜色（`yellow`/`green`/`cyan`/`pink`/`orange`/`red`） | `yellow` |
+| `--karaoke-effect` | 卡拉OK高亮效果：`word`（词开始时立即点亮）或 `fill`（说话时逐字扫过） | `word` |
 | `-f`, `--filename` | 自定义输出文件名模板 | 无 |
 | `-v`, `--verbose` | 开启详细日志 | 关 |
 | `--debug` | 开启调试模式（导出完整 LLM 提示词） | 关 |
