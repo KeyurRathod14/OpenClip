@@ -164,6 +164,14 @@ SUBTITLE_TRANSLATION_LAUNCH_STAGGER_SECONDS: float = max(
     _env_float("SUBTITLE_TRANSLATION_LAUNCH_STAGGER_SECONDS", 0.25),
 )
 
+# Karaoke (word-by-word) captions
+# Whisper model used to re-transcribe each finished clip with word-level timestamps.
+# Clips are short, so a larger model than WHISPER_MODEL is usually affordable.
+KARAOKE_WHISPER_MODEL: str = os.getenv("KARAOKE_WHISPER_MODEL", WHISPER_MODEL)
+# Line grouping limits for karaoke captions.
+KARAOKE_MAX_CHARS_PER_LINE: int = max(8, _env_int("KARAOKE_MAX_CHARS_PER_LINE", 32))
+KARAOKE_MAX_LINE_SECONDS: float = max(1.0, _env_float("KARAOKE_MAX_LINE_SECONDS", 3.5))
+
 # Skip download by default (use existing files if available)
 SKIP_DOWNLOAD: bool = False
 
