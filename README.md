@@ -5,329 +5,330 @@
 </p>
 
 
-[English](./README_EN.md) | 简体中文
+English | [简体中文](./README.md)
 
-一个轻量化自动化视频处理流水线，用于识别和提取长视频（特别是口播和直播回放）中最精彩的片段。使用 AI 驱动的分析来发现亮点，生成剪辑，并添加标题和封面。
+A lightweight automated video processing pipeline that identifies and extracts the most engaging moments from long-form videos (especially talk-to-camera and livestream recordings). Uses AI-powered analysis to find highlights, generates clips, and adds titles and covers.
 
-## 🎯 功能介绍
+## 🎯 What It Does
 
-输入一个视频 URL 或本地文件，自动完成 **下载 → 转录 → 分割 → AI 分析 → 剪辑生成 → 添加标题和封面** 的全流程处理，输出最精彩片段。适合从长直播或视频中快速提取高光时刻。
+Give it a video URL or local file, and it handles the full pipeline: **Download → Transcribe → Split → AI Analysis → Clip Generation → Titles and Covers** — outputting the most engaging moments. Great for quickly extracting highlights from long livestreams or videos.
 
-> 💡 **与 AutoClip 的区别？** 查看[对比说明](#-与-autoclip-的对比)了解 OpenClip 的轻量级设计理念。
+> 💡 **How is it different from AutoClip?** See the [comparison section](#-comparison-with-autoclip) to learn about OpenClip's lightweight design philosophy.
 
-## 📢 最新动态
+## 📢 News
 
 - **2026-05-20**:
-  - 新增片段时长预设：Streamlit 与 CLI 支持选择 `Auto (30s-3m)`、`30s-60s`、`60s-90s`、`90s-3m`、`3m-5m`
+  - Added clip length presets: Streamlit and CLI now support `Auto (30s-3m)`, `30s-60s`, `60s-90s`, `90s-3m`, and `3m-5m`
 - **2026-04-23**:
-  - 新增后处理 `Clip Editor`：可对单个片段进行边界、字幕与封面标题的二次调整，并支持倍速重渲染
-  - Streamlit 新增浏览器内 `文件上传` 入口，可直接上传本地视频并创建处理任务；支持[局域网/共享机器模式](#lan-shared-machine-mode)
-  - 查看 [演示视频](https://www.bilibili.com/video/BV1TwokB3Efh) 了解完整使用流程
+  - Added a post-processing `Clip Editor` for per-clip boundary, subtitle, and cover-title adjustments, with support for speed-based rerendering
+  - Added an in-browser `File Upload` entry in Streamlit so local videos can be uploaded directly to create processing jobs; supports [LAN/shared-machine mode](#lan-shared-machine-mode)
+  - Watch the [walkthrough video](https://www.bilibili.com/video/BV1TwokB3Efh) for the full workflow
 - **2026-04-19**:
-  - 新增 `--deep-optimize` / Streamlit「深度优化」模式：在候选片段汇总后增加一轮更深入的 AI 检查与边界修正，以提升片段边界质量和独立成段效果，详见[开启 `--deep-optimize` 时](#开启---deep-optimize-时)
+  - Added `--deep-optimize` / Streamlit “Deep Optimize” mode: after candidate highlight aggregation, OpenClip runs extra AI review, boundary repair, and re-review steps to improve clip boundaries and standalone quality. See [With `--deep-optimize`](#with---deep-optimize)
 - **2026-04-04**:
-  - 新增 `custom_openai` 提供商，可在 Streamlit 或 CLI 中自定义 `LLM Model` 与 `LLM Base URL`，对接本地或自建 OpenAI 兼容接口
-  - 新增 [Paraformer 中文 ASR 支持](#paraformer-installation)，本地 ASR 会自动按语言路由，中文优先使用 Paraformer
+  - Added a `custom_openai` provider with configurable `LLM Model` and `LLM Base URL` in both Streamlit and CLI, so OpenClip can target local or self-hosted OpenAI-compatible endpoints
+  - Added [Paraformer support for Chinese ASR](#paraformer-installation), with local ASR automatically routing Chinese audio to Paraformer
 - **2026-03-30**:
-  - 新增默认开启的剪辑边界修正，目标是让高光片段的开始和结束更自然，减少突兀截断
-  - 在 Streamlit UI 中支持 Bilibili 多 P 视频一键创建任务、后台任务重试，以及重启后取消 pending 任务，感谢 [@xenoamess](https://github.com/xenoamess)
+  - Added default-on clip boundary refinement to make highlight clip starts and ends feel more natural and reduce abrupt cuts
+  - Added Streamlit UI support for one-click job creation for multi-part Bilibili videos, background job retry, and cancelling pending jobs after restart, thanks to [@xenoamess](https://github.com/xenoamess)
 - **2026-03-25**:
-  - 新增 [Cookie 使用建议](#cookie-guidance) 与更清晰的 Streamlit `Cookie 模式`；远程视频下载可按 `不使用 cookies` → `浏览器 cookies` → `Cookies 文件` 的顺序尝试
+  - Added [Cookie Guidance](#cookie-guidance) and a clearer Streamlit `Cookie Mode`; for remote videos, try `No cookies` → `Browser cookies` → `Cookies file` in that order
 <details>
-<summary>更早的更新</summary>
+<summary>Older updates</summary>
 
 - **2026-03-24**:
-  - 新增 [GLM（智谱AI）](https://bigmodel.cn) 和 [MiniMax](https://minimaxi.com) 作为 LLM 提供商，现支持 Qwen、OpenRouter、GLM、MiniMax 与 `custom_openai`
+  - Added [GLM (ZhipuAI)](https://bigmodel.cn) and [MiniMax](https://minimaxi.com) as LLM providers — OpenClip now supports Qwen, OpenRouter, GLM, MiniMax, and `custom_openai`
 - **2026-03-11**:
-  - OpenClip 现已上架 skills.sh，可通过 `npx skills add https://github.com/linzzzzzz/openclip --skill video-clip-extractor` 在任意目录安装为 Agent Skill，并让 Agent 调用
+  - OpenClip is now on skills.sh — install it as an Agent Skill via `npx skills add https://github.com/linzzzzzz/openclip --skill video-clip-extractor` and let your agent invoke it from any directory
 - **2026-03-08**:
-  - 新增 `--user-intent` 参数 — 用自然语言告诉 AI 你在找什么（如 `--user-intent "关于 AI 风险的观点"`），LLM 在片段筛选和排名时会优先考虑相关内容
+  - Added `--user-intent` argument — tell the AI what you're looking for in natural language (e.g. `--user-intent "moments about AI risks"`); steers clip selection and ranking at both the per-part and aggregation stages
 - **2026-03-04**:
-  - **Git 历史变更通知**：错误的减小 GitHub size 的尝试导致 Git 历史被重写，对现有用户造成不便，深感抱歉。已有克隆用户需运行 `git fetch origin && git reset --hard origin/main` 以同步最新历史
-  - 新增[字幕烧录功能](#subtitle-burning) — 使用 `--burn-subtitles` 将 SRT 字幕直接烧录到剪辑视频中；可选 `--subtitle-translation "Simplified Chinese"` 同时烧录中英双语字幕（需要带 libass 的 ffmpeg）
-  - OpenRouter 默认模型从 openrouter/free 切换至 stepfun/step-3.5-flash:free
+  - **Git History Notice**: A mistaken attempt to reduce GitHub repo size caused the git history to be rewritten. Sorry for the inconvenience. Existing users need to run `git fetch origin && git reset --hard origin/main` to sync with the latest history
+  - Added [subtitle burning](#subtitle-burning) — use `--burn-subtitles` to hard-burn SRT subtitles into clip videos; optionally add `--subtitle-translation "Simplified Chinese"` to burn bilingual subtitles (requires ffmpeg with libass)
+  - Switched OpenRouter default model from openrouter/free to stepfun/step-3.5-flash:free
 - **2026-03-01**:
-  - Streamlit 界面支持[后台任务处理和并发处理多个视频](#concurrent-processing)
-  - 新增[说话人识别功能（预览版）](#speaker-identification)— 使用 `--speaker-references` 为访谈/座谈/播客视频自动标注说话人姓名
-  - 优化 AI 提示词，减少时间戳格式混淆（如 `00:01:55` vs `01:55:00`）
+  - Streamlit interface now supports [background job processing and concurrent video processing](#concurrent-processing)
+  - Added [speaker identification (Preview)](#speaker-identification) — use `--speaker-references` to automatically label speakers by name in transcripts for interviews, panels, and podcasts
+  - Improved AI prompts to reduce timestamp format confusion (e.g., `00:01:55` vs `01:55:00`)
 - **2025-02-26**:
-  - 默认 Qwen 模型从旧版 qwen-turbo 切换至 qwen3.6-plus
-  - 优化 AI 提示词，减少时间戳幻觉，提升标题质量
+  - Switched default Qwen model from legacy qwen-turbo to qwen3.6-plus
+  - Improved AI prompts to reduce timestamp hallucination and enhance title quality
 
 </details>
 
-## 🎬 演示
+## 🎬 Demos
 
-### 网页页面
+### Web UI Demo
 
-![OpenClip 演示](demo/demo.gif)
+![OpenClip Demo](demo/demo_en.gif)
 
-### Agent Skills
+### Agent Skills Demo
 
-<video src="https://github.com/user-attachments/assets/1ddf8318-f6ad-418c-9c4c-bbac0dedc668" controls width="600" height="450"></video>
+<video src="https://github.com/user-attachments/assets/212855d0-336c-4708-8c43-c57f3e5eecd1" controls width="600" height="450"></video>
 
-## ✨ 特性
-- **灵活输入**：支持 Bilibili、YouTube URL 或本地视频文件
-- **智能转录**：优先使用平台字幕；本地 ASR 会自动按语言路由，英文使用 Whisper，中文使用 Paraformer
-- **说话人识别**（预览版）：自动识别谁在说话，将真实姓名标注到字幕中，适合访谈、座谈、辩论和播客
-- **AI 分析**：基于内容、互动和娱乐价值识别精彩时刻；支持 `--user-intent` 引导 AI 聚焦特定关注点
-- **剪辑生成**：提取最精彩时刻为独立视频剪辑，自动生成字幕文件、标题和封面图片
-- **字幕烧录**（可选）：将 SRT 字幕硬烧到视频画面中，可选通过当前选定的 LLM 提供商翻译成目标语言后烧录双语字幕
-- **背景上下文**：可选的添加背景信息（如主播姓名等）以获得更好的分析
-- **三界面支持**：Streamlit 网页界面，Agent Skills 和命令行界面，满足不同用户需求
-- **Agent Skills**：内置 [Claude Code](https://docs.anthropic.com/en/docs/claude-code) 和 [TRAE](https://www.trae.ai/) agent skill，用自然语言即可处理视频
+## ✨ Features
+- **Flexible Input**: Bilibili/YouTube URLs or local video files
+- **Smart Transcription**: Uses platform subtitles when available; local ASR auto-routes by language, using Whisper for English and Paraformer for Chinese
+- **Speaker Identification** (Preview): automatically identifies who is speaking and labels transcripts with real names — great for interviews, panels, debates, and podcasts
+- **AI Analysis**: Identifies engaging moments based on content, interaction, and entertainment value; supports `--user-intent` to focus the AI on what you care about
+- **Clip Generation**: Extracts the most engaging moments as standalone video clips, automatically generating subtitle files, titles, and cover images
+- **Subtitle Burning** (optional): Hard-burns SRT subtitles into the video frame; optionally translates to a target language via the selected LLM provider and burns both tracks as bilingual subtitles
+- **Background Context**: Optionally add background information (e.g., streamer names) for better analysis
+- **Triple Interface Support**: Streamlit web interface, Agent Skills, and command-line interface for different user needs
+- **Agent Skills**: Built-in [Claude Code](https://docs.anthropic.com/en/docs/claude-code) and [TRAE](https://www.trae.ai/) agent skills for processing videos with natural language
 
-## 📋 前置要求
+## 📋 Prerequisites
 
-### 手动安装
+### Manual Installation
 
-- **uv**（Python 包管理器）- [安装指南](https://docs.astral.sh/uv/getting-started/installation/)
-- **FFmpeg** - 用于视频处理
+- **uv** (Python package manager) - [Installation guide](https://docs.astral.sh/uv/getting-started/installation/)
+- **FFmpeg** - For video processing
   - macOS: `brew install ffmpeg`
   - Ubuntu: `sudo apt install ffmpeg`
-  - Windows: 从 [ffmpeg.org](https://ffmpeg.org) 下载
+  - Windows: Download from [ffmpeg.org](https://ffmpeg.org)
+- **Deno or Node** (optional, may be needed for YouTube downloads) - Improves YouTube download reliability. OpenClip auto-detects and uses them; if you mainly process YouTube videos, especially with cookies, installing one is recommended
+  - For installation instructions, see yt-dlp's official EJS guide:
+    [Step 1: Install a supported JavaScript runtime](https://github.com/yt-dlp/yt-dlp/wiki/EJS#step-1-install-a-supported-javascript-runtime)
 
   <details>
-  <summary>需要双语字幕烧录？点击查看带 libass 的安装方式</summary>
+  <summary>Need bilingual subtitle burning? Click for libass-enabled install instructions</summary>
 
-  默认安装通常不包含 libass：
-  - macOS: `brew tap homebrew-ffmpeg/ffmpeg && brew install homebrew-ffmpeg/ffmpeg/ffmpeg`（替换已有的 ffmpeg）
+  The default installs above do not include libass:
+  - macOS: `brew tap homebrew-ffmpeg/ffmpeg && brew install homebrew-ffmpeg/ffmpeg/ffmpeg` (replaces existing ffmpeg)
   - Ubuntu: `sudo add-apt-repository ppa:savoury1/ffmpeg4 && sudo apt install ffmpeg`
-  - Windows: 从 [gyan.dev](https://www.gyan.dev/ffmpeg/builds/) 下载 **full** 版本
+  - Windows: Download the **full** build from [gyan.dev](https://www.gyan.dev/ffmpeg/builds/)
   </details>
 
-- **LLM API Key / 接口配置**（选择其一）
-  - **Qwen API Key** - 从[阿里云](https://dashscope.aliyun.com/)获取密钥（默认使用 qwen3.6-plus 模型）
-  - **OpenRouter API Key** - 从[OpenRouter](https://openrouter.ai/)获取密钥（默认使用 stepfun/step-3.5-flash:free 模型）
-  - **GLM API Key** - 从[智谱AI](https://open.bigmodel.cn/)获取密钥（默认使用 glm-4.7 模型）
-  - **MiniMax API Key** - 从[MiniMax](https://platform.minimaxi.com/)获取密钥（默认使用 MiniMax-M2.7 模型）
-  - **Custom OpenAI 兼容接口** - 需要可访问的 OpenAI-compatible chat completions 接口；需配置 `CUSTOM_OPENAI_BASE_URL` 和 `CUSTOM_OPENAI_MODEL`，`CUSTOM_OPENAI_API_KEY` 可选
+- **LLM API Key / Endpoint Config** (choose one)
+  - **Qwen API Key** - Get your key from [Alibaba Cloud](https://dashscope.aliyun.com/) (uses qwen3.6-plus model by default)
+  - **OpenRouter API Key** - Get your key from [OpenRouter](https://openrouter.ai/) (uses stepfun/step-3.5-flash:free model by default)
+  - **GLM API Key** - Get your key from [ZhipuAI](https://open.bigmodel.cn/) (uses glm-4.7 model by default)
+  - **MiniMax API Key** - Get your key from [MiniMax](https://platform.minimaxi.com/) (uses MiniMax-M2.7 model by default)
+  - **Custom OpenAI-compatible endpoint** - Requires a reachable OpenAI-compatible chat completions endpoint plus `CUSTOM_OPENAI_BASE_URL` and `CUSTOM_OPENAI_MODEL`; `CUSTOM_OPENAI_API_KEY` is optional
 
-- **Chrome / Firefox / Edge / Safari 浏览器**（可选）- 当你选择使用浏览器 Cookie 时，可用于远程视频下载身份验证
-- **Deno 或 Node**（可选，YouTube 下载可能会需要）- 提升 YouTube 下载稳定性。OpenClip 会自动检测并使用；如果你主要处理 YouTube，尤其是需要 cookies 的情况，建议安装
-  - 安装方式可参考 yt-dlp 官方 EJS 文档：
-    [Step 1: Install a supported JavaScript runtime](https://github.com/yt-dlp/yt-dlp/wiki/EJS#step-1-install-a-supported-javascript-runtime)
-- **HuggingFace Token** (可选，用于说话人识别) - 从 [huggingface.co/settings/tokens](https://huggingface.co/settings/tokens) 获取，并接受 [pyannote 模型协议](https://huggingface.co/pyannote/speaker-diarization-community-1)
+- **Firefox Browser** (optional) - For more stable Bilibili video downloads
+- **HuggingFace Token** (optional, for speaker identification) - Get from [huggingface.co/settings/tokens](https://huggingface.co/settings/tokens) and accept the [pyannote model agreement](https://huggingface.co/pyannote/speaker-diarization-community-1)
 
-### 由 uv 自动管理
+### Managed by uv
 
-运行 `uv sync` 时会自动安装以下依赖：
+The following are installed automatically when you run `uv sync`:
 
-- **Python 3.11+** - 如果系统未安装，uv 会自动下载
-- **yt-dlp** - 用于从 Bilibili、YouTube 等平台下载视频
-- **Whisper** - 用于语音转文字
-- 其他 Python 依赖（moviepy、streamlit 等）
+- **Python 3.11+** - Downloaded by uv if not already available
+- **yt-dlp** - For downloading videos from Bilibili, YouTube, etc.
+- **Whisper** - For speech-to-text transcription
+- Other Python dependencies (moviepy, streamlit, etc.)
 
-可选 extra：
+Optional extras:
 
-- `uv sync --extra paraformer` - 安装 Paraformer 中文本地 ASR 运行时依赖
-- `uv sync --extra speakers` - 安装 WhisperX 说话人识别依赖
+- `uv sync --extra paraformer` - Installs runtime dependencies for local Chinese ASR via Paraformer
+- `uv sync --extra speakers` - Installs WhisperX dependencies for speaker identification
 
-## 🚀 快速开始
+## 🚀 Quick Start
 
-### 1. 克隆和设置
+### 1. Clone and Setup
 
 ```bash
-# 克隆仓库
+# Clone the repository
 git clone https://github.com/linzzzzzz/openclip.git
 cd openclip
 
-# 使用 uv 安装依赖
+# Install dependencies with uv
 uv sync
 ```
 
 <a id="paraformer-installation"></a>
 <details>
-<summary>🈶 启用 Paraformer 中文本地 ASR（可选）</summary>
+<summary>🈶 Enable Paraformer For Local Chinese ASR (Optional)</summary>
 
-本地 ASR 会按语言自动路由：英文使用 Whisper，中文优先使用 Paraformer。若要启用 Paraformer，请安装额外依赖：
+Local ASR routes automatically by language: English uses Whisper and Chinese prefers Paraformer. To enable Paraformer, install the extra dependencies:
 
 ```bash
 uv sync --extra paraformer
 ```
 
-OpenClip 默认使用仓库内置的 helper：`third_party/funasr-paraformer`。通常不需要设置 `PARAFORMER_PROJECT_DIR`；只有当你把 helper 放在仓库外部时才需要设置：
+OpenClip uses the bundled helper by default: `third_party/funasr-paraformer`. You normally do not need to set `PARAFORMER_PROJECT_DIR`; set it only if your helper checkout lives outside the repo:
 
 ```bash
 export PARAFORMER_PROJECT_DIR=/path/to/funasr-paraformer
 ```
 
-如果 Paraformer 依赖或 helper 不可用，OpenClip 会自动回退到 Whisper。
+If the Paraformer dependencies or helper are unavailable, OpenClip automatically falls back to Whisper.
 
 </details>
 
-### 2. 设置 API 密钥（用于 AI 功能）
+### 2. Set API Key (for AI features)
 
-根据你选择的 LLM 提供商，设置对应的环境变量（至少配置一组）：
+Set the environment variables for your chosen LLM provider (configure at least one provider):
 
 ```bash
-export QWEN_API_KEY=your_api_key_here        # 通义千问
+export QWEN_API_KEY=your_api_key_here        # Qwen (Alibaba)
 export OPENROUTER_API_KEY=your_api_key_here   # OpenRouter
-export GLM_API_KEY=your_api_key_here          # 智谱AI GLM (bigmodel.cn 国内端点)
-export MINIMAX_API_KEY=your_api_key_here      # MiniMax (minimaxi.com 国内端点)
-export CUSTOM_OPENAI_API_KEY=your_api_key_here # custom_openai，可选
+export GLM_API_KEY=your_api_key_here          # GLM / ZhipuAI (bigmodel.cn, China endpoint)
+export MINIMAX_API_KEY=your_api_key_here      # MiniMax (minimaxi.com, China endpoint)
+export CUSTOM_OPENAI_API_KEY=your_api_key_here # custom_openai, optional
 export CUSTOM_OPENAI_BASE_URL=http://127.0.0.1:8000/v1
 export CUSTOM_OPENAI_MODEL=Qwen/Qwen2.5-7B-Instruct
 ```
 
-说明：
+Notes:
 
-- `custom_openai` 适合对接 LM Studio、vLLM、One API、New API 等 OpenAI 兼容服务
-- `CUSTOM_OPENAI_BASE_URL` 可以是 API 根路径（如 `.../v1`），也可以直接写完整的 `/chat/completions` 接口
-- 如果你的兼容接口不要求 Bearer 鉴权，`CUSTOM_OPENAI_API_KEY` 可以留空
-- Streamlit 侧边栏支持按提供商覆盖 `LLM Model` 和 `LLM Base URL`；CLI 对应参数为 `--llm-model` 和 `--llm-base-url`
+- `custom_openai` is useful for LM Studio, vLLM, One API, New API, or any other OpenAI-compatible service
+- `CUSTOM_OPENAI_BASE_URL` can be either an API root such as `.../v1` or a full `/chat/completions` endpoint
+- Leave `CUSTOM_OPENAI_API_KEY` empty if your compatible endpoint does not require Bearer authentication
+- `CUSTOM_OPENAI_MAX_TOKENS` (default `8192`) and `CUSTOM_OPENAI_TIMEOUT` (default `240`, seconds) can be raised for slower local/self-hosted models (e.g. Ollama, LM Studio) whose thinking/reasoning output can exceed the cloud-oriented defaults
+- The Streamlit sidebar lets you override `LLM Model` and `LLM Base URL` per provider; the CLI equivalents are `--llm-model` and `--llm-base-url`
 
-### 3. 运行流水线
+### 3. Run the Pipeline
 
-#### 选项 A：使用 Streamlit 网页界面
+#### Option A: Using Streamlit Web Interface
 
-**启动 Streamlit 应用：**
+**Start Streamlit app:**
 ```bash
 uv run python -m streamlit run streamlit_app.py
 ```
 
-应用启动后，打开浏览器访问显示的 URL（通常是 `http://localhost:8501`）。
+Once the app starts, open your browser and visit the displayed URL (typically `http://localhost:8501`).
 
 <a id="lan-shared-machine-mode"></a>
 <details>
-<summary>局域网/共享机器模式</summary>
+<summary>LAN/shared-machine mode</summary>
 
-如果需要从同一局域网内的其他设备访问 Streamlit，并让「Open in Editor」显示可访问的 Clip Editor 链接：
+To access Streamlit from another device on the same network and make "Open in Editor" show a reachable Clip Editor link:
 
 ```bash
 export OPENCLIP_EDITOR_BASE_URL=http://HOST_LAN_IP:8765
-# 可选：显式指定编辑器服务监听地址与端口
+# Optional: explicitly set the editor service bind address and port
 export OPENCLIP_EDITOR_HOST=0.0.0.0
 export OPENCLIP_EDITOR_PORT=8765
 
 uv run python -m streamlit run streamlit_app.py --server.address 0.0.0.0 --server.port 8501
 ```
 
-可用以下命令查看 Mac 主机的局域网 IP：
+On macOS, find the host machine's LAN IP with:
 
 ```bash
 ipconfig getifaddr en0
 ```
 
-在另一台同网设备上打开 `http://HOST_LAN_IP:8501`。Clip Editor 项目地址形如 `http://HOST_LAN_IP:8765/projects/PROJECT_ID`。
+Open `http://HOST_LAN_IP:8501` from another device on the same network. Clip Editor project URLs look like `http://HOST_LAN_IP:8765/projects/PROJECT_ID`.
 
-在局域网模式下，「Open in Editor」会在 Streamlit 中显示「Open Clip Editor」链接，而不会在服务器机器上自动打开浏览器标签页。如果链接无法打开，请确认两台设备在同一网络，并允许防火墙访问 `8501` 和 `8765` 端口。
+In LAN mode, "Open in Editor" shows an "Open Clip Editor" link in Streamlit instead of opening a browser tab on the server machine. If the link does not open, make sure both devices are on the same network and that firewall rules allow access to ports `8501` and `8765`.
 
 </details>
 
-**使用流程：**
-1. 在侧边栏选择输入类型（视频 URL 或本地文件）
-2. 配置处理选项（LLM 提供商、`LLM Model`、`LLM Base URL`、Cookie 模式等）
-3. 点击「Process Video」按钮开始处理
-4. 查看实时进度和最终结果
-5. 在结果区域预览生成的剪辑和封面
+**Usage Flow:**
+1. Select input type (Video URL or Local File) in the sidebar
+2. Configure processing options (`LLM provider`, `LLM Model`, `LLM Base URL`, cookie mode, etc.)
+3. Click "Process Video" button to start processing
+4. View real-time progress and final results
+5. Preview generated clips and covers in the results section
 
-如果选择 `custom_openai`，请在侧边栏填写 `LLM Model` 和 `LLM Base URL`；如果你的接口不需要鉴权，API Key 可以留空。
+If you choose `custom_openai`, fill in both `LLM Model` and `LLM Base URL` in the sidebar. Leave API Key empty if your endpoint does not require authentication.
 
-**优势：** 无需记住命令行参数，提供可视化操作界面，适合所有用户。
+**Advantages:** No need to remember command-line parameters, provides visual operation interface, suitable for all users.
 
 <a id="concurrent-processing"></a>
 <details>
-<summary>🔄 并发处理与后台任务</summary>
+<summary>🔄 Concurrent Processing & Background Jobs</summary>
 
-Streamlit 界面支持后台任务处理和并发处理多个视频：
+The Streamlit interface supports background job processing and concurrent video processing:
 
-**后台任务处理：**
-- 视频处理在后台运行，可以关闭浏览器
-- 任务持久化保存，重新打开页面可继续查看
-- 每个任务独立运行，互不干扰
+**Background Job Processing:**
+- Video processing runs in the background, you can close the browser
+- Jobs are persisted, reopen the page to continue viewing
+- Each job runs independently without interference
 
-**并发处理多个视频：**
-- 点击「处理视频」启动第一个任务 → 自动跟踪进度
-- **打开新标签页**启动第二个任务 → 在新标签页中独立跟踪
-- 每个标签页可独立跟踪不同任务
+**Concurrent Video Processing:**
+- Click "Process Video" to start the first job → automatically tracked
+- **Open a new tab** to start the second job → independently tracked in the new tab
+- Each tab can track different jobs independently
 
-**Watch Progress 功能：**
-- 在任务卡片中点击「👁️ Watch Progress」按钮可切换跟踪的任务
-- 显示「✓ Watching」表示当前正在跟踪该任务
-- 实时查看进度更新和当前处理步骤
+**Watch Progress Feature:**
+- Click "👁️ Watch Progress" button on job cards to switch tracking
+- "✓ Watching" indicator shows which job is currently being tracked
+- Real-time progress updates and current processing step
 
-**任务管理：**
-- 查看所有任务状态（处理中、已完成、失败）
-- 取消运行中的任务
-- 删除已完成或失败的任务
-- 查看任务详情（创建时间、处理时长等）
+**Job Management:**
+- View all job statuses (processing, completed, failed)
+- Cancel running jobs
+- Delete completed or failed jobs
+- View job details (creation time, processing duration, etc.)
 
 </details>
 
-#### 选项 B：使用 AI Agent 技能
+#### Option B: Using AI Agent Skills
 
-如果你使用 [Claude Code](https://docs.anthropic.com/en/docs/claude-code)、[TRAE](https://www.trae.ai/)、Cursor 或任何其他支持 skills 的 Agent，可以直接用自然语言处理视频，无需手动输入命令：
+If you use [Claude Code](https://docs.anthropic.com/en/docs/claude-code), [TRAE](https://www.trae.ai/), Cursor, or any other agent that supports skills, you can process videos using natural language without manually typing commands:
 
 ```
-"帮我从这个视频里提取精彩片段：https://www.bilibili.com/video/BV1234567890"
-"处理一下 ~/Downloads/livestream.mp4，用英语作为输出语言"
+"Extract highlights from this video: https://www.bilibili.com/video/BV1234567890"
+"Process ~/Downloads/livestream.mp4 with English as output language"
 ```
 
-Agent 会自动完成环境配置、下载、转录、分析、剪辑和标题添加等全部流程。
+The agent automatically handles the full pipeline: setup, downloading, transcription, analysis, clip generation, and title styling.
 
-**选择安装方式：**
+**Choose your install method:**
 
-| 场景 | 操作 |
-|------|------|
-| 已克隆本仓库 | 无需操作 — 在仓库目录内打开 Agent 时技能自动生效 |
-| 全局使用（任意目录、任意项目均可触发） | 在任意目录执行：`npx skills add https://github.com/linzzzzzz/openclip --skill video-clip-extractor -g` |
-| 仅在某个特定项目目录内使用 | 在该目录下执行：`npx skills add https://github.com/linzzzzzz/openclip --skill video-clip-extractor` |
+| Scenario | What to do |
+|----------|------------|
+| Already cloned this repo | Nothing — the skill is active automatically when your agent is opened inside the repo directory |
+| Want the skill globally (any directory, any project) | `npx skills add https://github.com/linzzzzzz/openclip --skill video-clip-extractor -g` |
+| Want the skill in one specific project folder | Run `npx skills add https://github.com/linzzzzzz/openclip --skill video-clip-extractor` from that folder |
 
-技能定义位于 `.claude/skills/video-clip-extractor/` 目录下。
+The skill definition is in `.claude/skills/video-clip-extractor/`.
 
-#### 选项 C：使用命令行界面
+#### Option C: Using Command Line Interface
 
 ```bash
-# 处理 Bilibili 视频
+# Process a Bilibili video
 uv run python video_orchestrator.py "https://www.bilibili.com/video/BV1234567890"
 
-# 处理 YouTube 视频
+# Process a YouTube video
 uv run python video_orchestrator.py "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
 
-# 处理本地视频
+# Process a local video
 uv run python video_orchestrator.py "/path/to/video.mp4"
 ```
 
-> 如需使用已有字幕，请将 `.srt` 文件放在同目录下，文件名保持一致（如 `video.mp4` → `video.srt`）。
+> To use existing subtitles, place the `.srt` file in the same directory with the same filename (e.g. `video.mp4` → `video.srt`).
 
 <a id="speaker-identification"></a>
 <details>
-<summary>🎙️ 说话人识别（可选，预览版）</summary>
+<summary>🎙️ Speaker Identification (Optional, Preview)</summary>
 
-> ⚠️ **预览功能**：说话人识别功能目前处于预览阶段，后续版本中行为或接口可能有所调整。
+> ⚠️ **Preview feature**: Speaker identification is in preview. Behavior and interface may change in future releases.
 >
-> 🐢 **性能提示**：说话人识别依赖 pyannote 模型，在 CPU 上运行较慢（长视频可能需要数分钟）。有 GPU 环境下速度会显著提升。
+> 🐢 **Performance note**: Speaker diarization relies on pyannote models and can be slow on CPU (may take several minutes for longer videos). A GPU environment will significantly speed this up.
 
-适用于访谈、座谈、辩论、播客等多人对话视频。启用后，字幕中每句话前会标注说话人姓名，例如 `[Host] 欢迎来到今天的节目`。这为 AI 的高光分析提供了更丰富的上下文——让它能更准确地识别特定说话人之间最精彩的交流片段，而非将所有语音一视同仁。
+For interviews, panels, debates, podcasts, and any multi-speaker video. When enabled, each line in the transcript is prefixed with the speaker's name, e.g. `[Host] Welcome to today's show`. This gives the AI richer context during highlight analysis — making it better at identifying the most engaging exchanges between specific speakers, rather than treating all speech as undifferentiated.
 
-**步骤一：安装额外依赖**
+**Step 1: Install extra dependencies**
 
 ```bash
 uv sync --extra speakers
 ```
 
-**步骤二：设置 HuggingFace Token**
+**Step 2: Set your HuggingFace Token**
 
 ```bash
 export HUGGINGFACE_TOKEN=hf_your_token_here
 ```
 
-并在 HuggingFace 上接受 [pyannote 模型协议](https://huggingface.co/pyannote/speaker-diarization-community-1)。
+And accept the [pyannote model agreement](https://huggingface.co/pyannote/speaker-diarization-community-1) on HuggingFace.
 
-**步骤三：提取参考音频**
+**Step 3: Extract reference audio**
 
-从视频中截取每位说话人的参考片段（10–30 秒，单人清晰语音）：
+Cut a short clip of each speaker from your video (10–30 seconds, single speaker, clean audio):
 
 ```bash
-uv run python tools/extract_reference.py VIDEO 起始时间 结束时间 "references/姓名.wav"
+uv run python tools/extract_reference.py VIDEO START END "references/Name.wav"
 
-# 示例
+# Examples
 uv run python tools/extract_reference.py interview.mp4 00:01:23 00:01:50 "references/Host.wav"
 uv run python tools/extract_reference.py interview.mp4 00:03:10 00:03:40 "references/Guest.wav"
 ```
 
-**步骤四：运行**
+**Step 4: Run**
 
 ```bash
 uv run python video_orchestrator.py --speaker-references references/ "VIDEO_URL_OR_PATH"
@@ -337,18 +338,18 @@ uv run python video_orchestrator.py --speaker-references references/ "VIDEO_URL_
 
 <a id="subtitle-burning"></a>
 <details>
-<summary>🔤 字幕烧录（可选）</summary>
+<summary>🔤 Subtitle Burning (Optional)</summary>
 
-将 SRT 字幕文件硬烧到视频画面中（即使没有字幕播放器也能看到字幕）。支持原始字幕烧录，或通过当前选定的 LLM 提供商翻译后同时烧录双语字幕。说话人标签（如 `[Sam Altman]`）会自动从画面中移除。
+Hard-burns SRT subtitle files into the video frame so subtitles are always visible regardless of the player. Supports burning the original SRT only, or translating via the selected LLM provider and burning both tracks as bilingual subtitles. Speaker tags (e.g. `[Sam Altman]`) are automatically stripped from the on-screen display.
 
-**前提：ffmpeg 需包含 libass**（详见上方安装说明）
+**Prerequisite: ffmpeg must include libass** (see install instructions above)
 
-**仅烧录原始字幕：**
+**Burn original subtitles only:**
 ```bash
 uv run python video_orchestrator.py --burn-subtitles "VIDEO_URL"
 ```
 
-**烧录原始 + 中文翻译字幕：**
+**Burn original + translated subtitles:**
 ```bash
 uv run python video_orchestrator.py \
   --burn-subtitles \
@@ -356,135 +357,135 @@ uv run python video_orchestrator.py \
   "VIDEO_URL"
 ```
 
-输出文件在 `clips_post_processed/` 目录，英文字幕显示在底部，中文字幕显示在英文上方。
+Output goes to `clips_post_processed/`. The original language appears at the bottom, the translation appears just above it.
 
 </details>
 
 <a id="karaoke-captions"></a>
 <details>
-<summary>🎤 卡拉OK逐词字幕（可选）</summary>
+<summary>🎤 Karaoke Captions (Optional)</summary>
 
-抖音/Reels 风格字幕：说到哪个词，哪个词就高亮。在 Streamlit 中勾选 **将字幕烧录到片段中**，并把 **字幕模式** 设为 **卡拉OK**。命令行用法：
+TikTok/Reels-style captions where each word lights up as it is spoken. In Streamlit, enable **Burn Subtitles** and set **Caption Mode** to **Karaoke**. On the CLI:
 
 ```bash
 uv run python video_orchestrator.py --karaoke-captions "VIDEO_URL"
 
-# 指定高亮颜色，并使用逐字扫过效果
+# Pick a highlight colour and a sweep effect instead of instant per-word highlight
 uv run python video_orchestrator.py --karaoke-captions --karaoke-color cyan --karaoke-effect fill "VIDEO_URL"
 ```
 
-**原理：** 片段剪辑完成后，用 Whisper 对每个片段重新转写并获取逐词时间戳。因为直接处理片段本身，所以无论原始字幕来自 YouTube/B站、Paraformer 还是 Whisper 都能使用。单词会被分成长度均衡的短行，并通过 libass 卡拉OK标签烧录，沿用当前字幕风格、大小、位置和背景框设置。
+**How it works:** after clips are cut, each clip is re-transcribed with Whisper using word-level timestamps. Working on the clip itself means karaoke captions work no matter where the original transcript came from (YouTube/Bilibili subtitles, Paraformer, or Whisper). Words are grouped into short, balanced lines and burned with libass karaoke tags, reusing the subtitle style preset, size, position and background box.
 
-**说明：**
+**Notes:**
 
-- 与普通字幕烧录一样，需要带 libass 的 ffmpeg
-- 使用默认 `base` 模型时，CPU 上每个片段大约增加几秒。可设置 `KARAOKE_WHISPER_MODEL`（如 `small`、`turbo`）以换取更准确的逐词识别
-- 逐词时间会缓存为片段旁的 `<clip>.words.json`，片段文件不变时重复运行会直接复用
-- 卡拉OK字幕只显示原语言，因此卡拉OK模式下会忽略 `--subtitle-translation`
-- 若某个片段逐词识别失败（或未检测到语音），该片段会自动回退为普通整句字幕
-- 片段编辑器重新渲染时使用普通整句字幕；卡拉OK效果在主处理流程中生成
-- 可通过 `KARAOKE_MAX_CHARS_PER_LINE`（默认 `32`，中日韩字符按 2 计）和 `KARAOKE_MAX_LINE_SECONDS`（默认 `3.5`）调整每行长度
+- Requires ffmpeg with libass, like other subtitle burning
+- Adds roughly a few seconds per clip on CPU with the default `base` model. Set `KARAOKE_WHISPER_MODEL` (e.g. `small`, `turbo`) for more accurate words at the cost of speed
+- Word timings are cached next to each clip as `<clip>.words.json`; re-runs reuse them until the clip file changes
+- Karaoke captions show the spoken language only, so `--subtitle-translation` is ignored in karaoke mode
+- If word timing fails for a clip (or no speech is detected), that clip falls back to normal line subtitles
+- The Clip Editor re-renders with line subtitles; karaoke is applied during the main processing run
+- Line length can be tuned with `KARAOKE_MAX_CHARS_PER_LINE` (default `32`; CJK characters count double) and `KARAOKE_MAX_LINE_SECONDS` (default `3.5`)
 
 </details>
 
 <a id="cookie-guidance"></a>
-## 🍪 Cookie 使用建议
+## 🍪 Cookie Guidance
 
-远程视频下载有时会遇到登录验证、风控或平台限制。OpenClip 支持三种模式：
+Remote video downloads sometimes hit login checks, bot protection, or platform restrictions. OpenClip supports three modes:
 
-- `不使用 cookies`：先尝试最简单的公开访问方式
-- `浏览器 cookies`：使用本机浏览器中的登录态
-- `Cookies 文件`：使用导出的 Netscape 格式 `cookies.txt`
+- `No cookies`: try the simplest public-access path first
+- `Browser cookies`: use the logged-in session from your local browser
+- `Cookies file`: use an exported Netscape-format `cookies.txt`
 
-**推荐尝试顺序：**
+**Recommended order:**
 
-1. 先试 `不使用 cookies`
-2. 如果报登录、风控、`not a bot`、`LOGIN_REQUIRED` 等错误，再试 `浏览器 cookies`
-3. 如果浏览器 cookies 仍不稳定，再试 `Cookies 文件`
+1. Start with `No cookies`
+2. If you see login/auth/bot-check errors such as `not a bot` or `LOGIN_REQUIRED`, try `Browser cookies`
+3. If browser cookies are still unreliable, try `Cookies file`
 
-**YouTube 特别说明：**
+**YouTube note:**
 
-- 对于 YouTube，如果你使用 cookies，则很可能还需要安装 Deno 或 Node 这样的 JavaScript 运行时，否则可能只拿到不完整格式，甚至下载失败。安装说明可见[前置要求](#-前置要求)
+- For YouTube, if you use cookies, you will very likely also need a JavaScript runtime such as Deno or Node; otherwise yt-dlp may expose incomplete formats or fail to download. See [Prerequisites](#-prerequisites) for installation guidance
 
-**CLI 对应方式：**
+**CLI equivalents:**
 
-1. 不传任何 cookie 参数
-2. 使用 `--browser chrome`（或你实际使用的浏览器）
-3. 使用 `--cookies /path/to/cookies.txt`
+1. Pass no cookie-related flags
+2. Use `--browser chrome` (or the browser you actually use)
+3. Use `--cookies /path/to/cookies.txt`
 
-**注意：**
+**Note:**
 
-- 仅在确实需要登录态访问内容时再使用 cookies，并尽量控制下载频率，或使用备用账号
+- Only use cookies when account access is actually needed, keep download volume/rate reasonable, or consider using a throwaway account
 
-**导出 Cookies 文件：**
+**Exporting a cookies file:**
 
-- 如果你需要生成 `cookies.txt`，可参考 yt-dlp 官方教程：
+- If you need to generate a `cookies.txt`, see the official yt-dlp guide:
   [Exporting YouTube cookies](https://github.com/yt-dlp/yt-dlp/wiki/Extractors#exporting-youtube-cookies)
-- 虽然教程标题写的是 YouTube，但在 OpenClip 中，导出的 Netscape 格式 `cookies.txt` 同样可用于 YouTube 和 Bilibili
+- Although the guide is titled for YouTube, the exported Netscape-format `cookies.txt` also works for both YouTube and Bilibili in OpenClip
 
-## 📖 命令行参数
+## 📖 CLI Arguments
 
-| 参数 | 说明 | 默认值 |
-|------|------|--------|
-| `VIDEO_URL_OR_PATH` | 视频 URL 或本地文件路径（位置参数） | 必填 |
-| `-o`, `--output` | 自定义输出目录 | `processed_videos` |
-| `--llm-provider` | LLM 提供商（`qwen`、`openrouter`、`glm`、`minimax` 或 `custom_openai`） | `qwen` |
-| `--llm-model` | 覆盖当前提供商使用的模型名；对 `custom_openai` 通常需要显式配置 | 提供商默认值 |
-| `--llm-base-url` | 覆盖当前提供商使用的 OpenAI 兼容 chat completions 地址；对 `custom_openai` 通常需要显式配置 | 提供商默认值 |
-| `--language` | 输出语言（`zh` 或 `en`） | `zh` |
-| `--browser` | 用于 cookie 的浏览器（`chrome`/`firefox`/`edge`/`safari`）；仅在显式提供时使用 | 无 |
-| `--cookies` | Netscape 格式 `cookies.txt` 文件路径；提供后优先于 `--browser` | 无 |
-| `--js-runtime` | 仅用于 YouTube 下载的 JavaScript 运行时策略（`auto`/`deno`/`node`/`none`） | `auto` |
-| `--js-runtime-path` | 仅用于 YouTube 下载的 JavaScript 运行时可执行文件路径（高级选项） | 无 |
-| `--force-whisper` | 强制使用本地 ASR 转录（忽略平台字幕）；英文使用 Whisper，中文使用 Paraformer | 关 |
-| `--use-background` | 使用背景信息辅助分析 | 关 |
-| `--normalize-boundaries` / `--no-normalize-boundaries` | 剪辑生成时将开始/结束时间对齐到附近字幕边界；优先句子边界，其次字幕间停顿。默认开启，可用 `--no-normalize-boundaries` 关闭 | 开 |
-| `--deep-optimize` | 启用更深入的片段复审与优化流程，提升片段边界和独立成段质量，但处理更慢。详见[开启 `--deep-optimize` 时](#开启---deep-optimize-时) | 关 |
-| `--user-intent` | 用自然语言描述关注重点（如 `"关于 AI 风险的观点"`），引导 AI 优先选取相关片段 | 无 |
-| `--max-clips` | 最大精彩片段数量 | `5` |
-| `--clip-length` | 目标片段时长预设：`auto`、`30_60`、`60_90`、`90_180`、`180_300`，分别对应 `Auto (30s-3m)`、`30s-60s`、`60s-90s`、`90s-3m`、`3m-5m`；仅影响 `engaging_moments` 模式 | `auto` |
-| `--title-style` | Banner 标题艺术风格（见下方列表） | `fire_flame` |
-| `--title-font-size` | 艺术标题字体大小（可选：small=30px, medium=40px, large=50px, xlarge=60px，默认：medium=40px） | `medium` |
-| `--cover-text-location` | 封面文字位置（`top`/`upper_middle`/`bottom`/`center`） | `center` |
-| `--cover-fill-color` | 封面文字填充颜色（`yellow`/`red`/`white`/`cyan`/`green`/`orange`/`pink`/`purple`/`gold`/`silver`） | `yellow` |
-| `--cover-outline-color` | 封面文字描边颜色（`yellow`/`red`/`white`/`cyan`/`green`/`orange`/`pink`/`purple`/`gold`/`silver`/`black`） | `black` |
-| `--speaker-references` | 参考音频目录，用于说话人姓名映射（预览版）。文件名即说话人姓名（如 `references/Host.wav`）。需要 `uv sync --extra speakers` 和 `HUGGINGFACE_TOKEN` | 无 |
-| `--skip-transcript` | 跳过转录生成（使用已有转录文件） | 关 |
-| `--skip-download` | 跳过下载，使用已下载的视频 | 关 |
-| `--skip-analysis` | 跳过分析，使用已有分析结果 | 关 |
-| `--skip-clips` | 不生成剪辑 | 关 |
-| `--add-titles` | 添加艺术标题到剪辑 | 关 |
-| `--skip-cover` | 不生成封面图片 | 关 |
-| `--burn-subtitles` | 将 SRT 字幕烧录到视频中，输出到 `clips_post_processed/`（需要带 libass 的 ffmpeg） | 关 |
-| `--subtitle-translation` | 翻译字幕到指定语言后烧录（例如 `"Simplified Chinese"`），需同时开启 `--burn-subtitles` | 无 |
-| `--karaoke-captions` | 烧录逐词高亮的[卡拉OK字幕](#karaoke-captions)代替整句字幕；自动开启 `--burn-subtitles`，并忽略 `--subtitle-translation` | 关 |
-| `--karaoke-color` | 卡拉OK高亮颜色（`yellow`/`green`/`cyan`/`pink`/`orange`/`red`） | `yellow` |
-| `--karaoke-effect` | 卡拉OK高亮效果：`word`（词开始时立即点亮）或 `fill`（说话时逐字扫过） | `word` |
-| `-f`, `--filename` | 自定义输出文件名模板 | 无 |
-| `-v`, `--verbose` | 开启详细日志 | 关 |
-| `--debug` | 开启调试模式（导出完整 LLM 提示词） | 关 |
+| Argument | Description | Default |
+|----------|-------------|---------|
+| `VIDEO_URL_OR_PATH` | Video URL or local file path (positional) | Required |
+| `-o`, `--output` | Custom output directory | `processed_videos` |
+| `--llm-provider` | LLM provider (`qwen`, `openrouter`, `glm`, `minimax`, or `custom_openai`) | `qwen` |
+| `--llm-model` | Override the model name used by the selected provider; typically required for `custom_openai` | Provider default |
+| `--llm-base-url` | Override the OpenAI-compatible chat completions URL used by the selected provider; typically required for `custom_openai` | Provider default |
+| `--language` | Output language (`zh` or `en`) | `zh` |
+| `--browser` | Browser for cookies (`chrome`/`firefox`/`edge`/`safari`); only used when explicitly provided | None |
+| `--cookies` | Path to a Netscape-format `cookies.txt` file; takes precedence over `--browser` | None |
+| `--js-runtime` | JavaScript runtime strategy for YouTube downloads only (`auto`/`deno`/`node`/`none`) | `auto` |
+| `--js-runtime-path` | Path to the JavaScript runtime executable for YouTube only (advanced) | None |
+| `--force-whisper` | Force local ASR transcription (ignore platform subtitles); English uses Whisper and Chinese uses Paraformer | Off |
+| `--use-background` | Use background info for analysis | Off |
+| `--normalize-boundaries` / `--no-normalize-boundaries` | Align clip starts and ends to nearby subtitle boundaries during clip generation; prefers sentence boundaries first and subtitle-gap pauses second. Enabled by default, disable with `--no-normalize-boundaries` | On |
+| `--deep-optimize` | Run the deeper clip review and refinement workflow to improve boundaries and standalone quality, at the cost of slower processing. See [With `--deep-optimize`](#with---deep-optimize) | Off |
+| `--user-intent` | Natural language description of what you're looking for (e.g. `"moments about AI risks"`); steers LLM clip selection and ranking | None |
+| `--max-clips` | Maximum number of highlight clips | `5` |
+| `--clip-length` | Target clip length preset: `auto`, `30_60`, `60_90`, `90_180`, `180_300`, corresponding to `Auto (30s-3m)`, `30s-60s`, `60s-90s`, `90s-3m`, and `3m-5m`; only affects `engaging_moments` mode | `auto` |
+| `--title-style` | Title artistic style (see list below) | `fire_flame` |
+| `--title-font-size` | Font size preset for artistic titles. Options: small(30px), medium(40px), large(50px), xlarge(60px) (default: medium=40px) | `medium` |
+| `--cover-text-location` | Cover text position (`top`/`upper_middle`/`bottom`/`center`) | `center` |
+| `--cover-fill-color` | Cover text fill color (`yellow`/`red`/`white`/`cyan`/`green`/`orange`/`pink`/`purple`/`gold`/`silver`) | `yellow` |
+| `--cover-outline-color` | Cover text outline color (`yellow`/`red`/`white`/`cyan`/`green`/`orange`/`pink`/`purple`/`gold`/`silver`/`black`) | `black` |
+| `--speaker-references` | Directory of reference audio clips for speaker name mapping (Preview). Filename stem becomes the speaker name (e.g. `references/Host.wav`). Requires `uv sync --extra speakers` and `HUGGINGFACE_TOKEN` | None |
+| `--skip-transcript` | Skip transcript generation (use existing transcript files) | Off |
+| `--skip-download` | Skip download, use existing video | Off |
+| `--skip-analysis` | Skip analysis, use existing results | Off |
+| `--skip-clips` | Don't generate clips | Off |
+| `--add-titles` | Add artistic titles to clips | Off |
+| `--skip-cover` | Don't generate cover images | Off |
+| `--burn-subtitles` | Hard-burn SRT subtitles into clips, output to `clips_post_processed/` (requires ffmpeg with libass) | Off |
+| `--subtitle-translation` | Translate subtitles to this language before burning (e.g. `"Simplified Chinese"`); requires `--burn-subtitles` | None |
+| `--karaoke-captions` | Burn word-by-word highlighted [karaoke captions](#karaoke-captions) instead of sentence subtitles; implies `--burn-subtitles`, ignores `--subtitle-translation` | Off |
+| `--karaoke-color` | Karaoke highlight colour (`yellow`/`green`/`cyan`/`pink`/`orange`/`red`) | `yellow` |
+| `--karaoke-effect` | Karaoke highlight effect: `word` (each word lights up when it starts) or `fill` (sweeps across each word while spoken) | `word` |
+| `-f`, `--filename` | Custom output filename template | None |
+| `-v`, `--verbose` | Enable verbose logging | Off |
+| `--debug` | Enable debug mode (export full LLM prompts) | Off |
 
 <details>
-<summary>🎨 Banner 标题艺术风格</summary>
+<summary>🎨 Title Artistic Styles</summary>
 
-| 风格 | 效果 |
-|------|------|
-| `fire_flame` | 火焰效果（默认） |
-| `gradient_3d` | 渐变3D效果 |
-| `neon_glow` | 霓虹发光效果 |
-| `metallic_gold` | 金属金色效果 |
-| `rainbow_3d` | 彩虹3D效果 |
-| `crystal_ice` | 水晶冰效果 |
-| `metallic_silver` | 金属银色效果 |
-| `glowing_plasma` | 发光等离子效果 |
-| `stone_carved` | 石刻效果 |
-| `glass_transparent` | 玻璃透明效果 |
+| Style | Effect |
+|-------|--------|
+| `fire_flame` | Fire flame effect (default) |
+| `gradient_3d` | Gradient 3D effect |
+| `neon_glow` | Neon glow effect |
+| `metallic_gold` | Metallic gold effect |
+| `rainbow_3d` | Rainbow 3D effect |
+| `crystal_ice` | Crystal ice effect |
+| `metallic_silver` | Metallic silver effect |
+| `glowing_plasma` | Glowing plasma effect |
+| `stone_carved` | Stone carved effect |
+| `glass_transparent` | Glass transparent effect |
 
 </details>
 
-## 🔍 命令行示例
+## 🔍 Command Line Examples
 
-**处理 Bilibili 视频，加载背景信息， 并使用霓虹风格处理Banner标题：**
+**Process a Bilibili video with background info and neon glow style title:**
 ```bash
 uv run python video_orchestrator.py \
   --title-style neon_glow \
@@ -492,24 +493,24 @@ uv run python video_orchestrator.py \
   "https://www.bilibili.com/video/BV1wT6GBBEPp"
 ```
 
-**仅分析，不生成剪辑：**
+**Analysis only, no clip generation:**
 ```bash
-uv run python video_orchestrator.py --skip-clips --skip-cover "VIDEO_URL"
+uv run python video_orchestrator.py --skip-clips "VIDEO_URL"
 ```
 
-**说话人识别（预览版）：**
+**Speaker identification (Preview):**
 ```bash
 uv run python video_orchestrator.py \
   --speaker-references references/ \
   "interview.mp4"
 ```
 
-**跳过下载，重新处理已有视频：**
+**Skip download, reprocess existing video:**
 ```bash
 uv run python video_orchestrator.py --skip-download --title-style crystal_ice "VIDEO_URL"
 ```
 
-**使用自定义 OpenAI 兼容接口：**
+**Use a custom OpenAI-compatible endpoint:**
 ```bash
 uv run python video_orchestrator.py \
   --llm-provider custom_openai \
@@ -518,203 +519,203 @@ uv run python video_orchestrator.py \
   "VIDEO_URL"
 ```
 
-## 📁 输出结构
+## 📁 Output Structure
 
-处理后，输出目录结构如下：
+After processing, the output directory is structured as follows:
 
 ```
 processed_videos/{video_name}/
-├── downloads/                # 原始视频、字幕和元数据
-├── splits/                   # 分割片段和 AI 分析结果
-├── clips/                    # 生成的精彩剪辑、字幕、摘要和封面图
+├── downloads/                # Original video, subtitles, and metadata
+├── splits/                   # Split parts and AI analysis results
+├── clips/                    # Generated highlight clips, subtitles, summary, and cover images
 │   ├── rank_01_xxx.mp4
 │   ├── rank_01_xxx.srt
 │   ├── engaging_moments_summary.md
 │   └── cover_rank_01_xxx.jpg
-└── clips_post_processed/     # 后处理剪辑（--add-titles 和/或 --burn-subtitles）
+└── clips_post_processed/     # Post-processed clips (--add-titles and/or --burn-subtitles)
     ├── rank_01_xxx.mp4
     └── ...
 ```
 
-## 🎨 自定义
+## 🎨 Customization
 
-### 添加背景信息
+### Adding Background Information
 
-创建或编辑 `prompts/background/background.md` 以提供关于主播、昵称或重复主题的上下文：
+Create or edit `prompts/background/background.md` to provide context about streamers, nicknames, or recurring themes:
 
 ```markdown
-# 背景信息
+# Background Information
 
-## 主播信息
-- 主播：旭旭宝宝
-- 昵称：宝哥
-- 游戏：地下城与勇士（DNF）
+## Streamer Information
+- Main streamer: 旭旭宝宝 (Xu Xu Bao Bao)
+- Nickname: 宝哥 (Bao Ge)
+- Game: Dungeon Fighter Online (DNF)
 
-## 常用术语
-- 增幅：装备强化
-- 鉴定：物品鉴定
+## Common Terms
+- 增幅: Equipment enhancement
+- 鉴定: Item appraisal
 ```
 
-然后使用 `--use-background` 标志：
+Then use the `--use-background` flag:
 ```bash
 uv run python video_orchestrator.py --use-background "VIDEO_URL"
 ```
 
-### 自定义分析提示词
+### Customizing Analysis Prompts
 
-编辑 `prompts/` 中的提示词模板：
-- `engaging_moments_part_requirement.md` - 每个片段的分析标准
-- `engaging_moments_agg_requirement.md` - 顶级时刻的汇总标准
+Edit prompt templates in `prompts/`:
+- `engaging_moments_part_requirement.md` - Analysis criteria for each part
+- `engaging_moments_agg_requirement.md` - Aggregation criteria for top moments
 
-### 用自然语言指定关注点
+### Steer Selection with Natural Language
 
-你也可以通过 `--user-intent` 告诉 OpenClip 你更想要哪类片段，例如：
+You can also use `--user-intent` to tell OpenClip what kinds of moments to prioritize, for example:
 
-- `关于 AI 风险的观点`
-- `最有争议的争论片段`
-- `适合短视频传播的高能时刻`
+- `moments about AI risks`
+- `the most controversial exchanges`
+- `high-energy moments suited for short-form clips`
 
-这不会强制只输出某一类内容，但会影响候选片段的优先级与最终排序。
+This does not hard-filter the output to one topic, but it does influence candidate prioritization and final ranking.
 
-## 🔧 工作流程
+## 🔧 Workflow
 
-OpenClip 会先找到候选高光片段，再生成字幕、剪辑、封面和可选后期处理。默认模式更快；开启 `--deep-optimize` 后，会增加额外的 AI 复审与边界优化流程，以换取更高的片段质量。
+OpenClip first finds candidate highlight clips, then generates subtitles, clips, covers, and optional post-processing outputs. The default mode is faster; turning on `--deep-optimize` adds extra AI review and boundary refinement to trade more time and tokens for better clip quality.
 
-### 默认流程
-
-```text
-输入（URL 或文件）
-    ↓
-下载/验证视频
-    ↓
-提取/生成转录
-    ↓
-检查时长 → 如果 >20 分钟则分割
-    ↓
-AI 分析（每个片段）
-    ↓
-汇总候选高光
-    ↓
-生成剪辑
-    ↓
-后期处理（可选）
-  ├── 添加艺术标题 (--add-titles)
-  └── 烧录字幕 (--burn-subtitles [--subtitle-translation LANG])
-    ↓
-生成封面图片
-    ↓
-输出完成
-```
-
-### 开启 `--deep-optimize` 时
-
-在默认流程的“汇总候选高光”之后，会增加额外的 AI 复审阶段：
-
-- 判断每个候选片段是否能独立成段
-- 必要时尝试修复片段边界
-- 对修复后的片段再次复审
-- 再进入最终片段筛选与导出
+### Default flow
 
 ```text
-默认流程
-汇总候选高光
-   ↓
-生成剪辑
-
-开启 --deep-optimize 后
-汇总候选高光
-   ↓
-judge（独立成段复审）
-   ↓
-repair（必要时修复边界）
-   ↓
-rejudge（修复后复审）
-   ↓
-生成剪辑
+Input (URL or File)
+    ↓
+Download/Validate Video
+    ↓
+Extract/Generate Transcript
+    ↓
+Check Duration → Split if >20 min
+    ↓
+AI Analysis (per part)
+    ↓
+Aggregate Candidate Highlights
+    ↓
+Generate Clips
+    ↓
+Post-processing (optional)
+  ├── Add Artistic Titles (--add-titles)
+  └── Burn Subtitles (--burn-subtitles [--subtitle-translation LANG])
+    ↓
+Generate Cover Images
+    ↓
+Output Ready
 ```
 
-这样通常能得到边界更自然、上下文更完整、更适合直接传播的片段。
+### With `--deep-optimize`
 
-### 代价与适用场景
+After the candidate highlight aggregation step, OpenClip adds an extra AI review stage:
 
-- 代价是处理时间和 token 用量都会增加
-- 以 60 分钟左右的视频为例，额外耗时通常约 **3 到 6 分钟**；token 用量的增幅取决于候选片段数量，以及是否触发修复与复审
-- 如果更看重片段质量，建议开启
-- 如果更看重速度和成本，可以保持关闭
+- checks whether each candidate works as a standalone clip
+- attempts boundary repair when needed
+- re-reviews repaired clips
+- then performs final selection and export
 
-## 🐛 故障排除
+```text
+Default flow
+Aggregate Candidate Highlights
+   ↓
+Generate Clips
 
-### 下载失败
-**原因**：
-- yt-dlp 版本过旧。YouTube 变化较快，建议更新依赖版本：`uv lock --upgrade-package yt-dlp && uv sync`。
-- Cookie / 身份验证问题。Streamlit 中可将 `Cookie 模式` 切换为 `浏览器 cookies` 或 `Cookies 文件`；CLI 可使用 `--browser chrome` 或 `--cookies /path/to/cookies.txt`。
-- YouTube 报 `Sign in to confirm you're not a bot` 或 `LOGIN_REQUIRED`。这通常表示当前请求需要 cookies 才能继续下载。
-- YouTube 只显示图片格式或报 `Requested format is not available`。OpenClip 会自动尝试 `deno` / `node` 作为 JS 运行时；如果仍失败，请安装其中之一，或用 `--js-runtime node --js-runtime-path /path/to/node` 显式指定。
+With --deep-optimize
+Aggregate Candidate Highlights
+   ↓
+judge (standalone review)
+   ↓
+repair (boundary repair when needed)
+   ↓
+rejudge (post-repair review)
+   ↓
+Generate Clips
+```
 
-### 未生成剪辑
-**原因**：缺少 LLM 凭据 / 接口配置或分析失败。检查 `echo $QWEN_API_KEY`、`echo $OPENROUTER_API_KEY`、`echo $GLM_API_KEY`、`echo $MINIMAX_API_KEY`，或确认 `CUSTOM_OPENAI_BASE_URL` / `CUSTOM_OPENAI_MODEL` 已设置，并确认分析文件存在。
+This usually produces clips with cleaner boundaries and more complete context.
 
-### FFmpeg 错误
-**原因**：FFmpeg 未安装或不在 PATH 中。运行 `ffmpeg -version` 检查，缺失则安装（macOS: `brew install ffmpeg`）。
+### Tradeoffs
 
-### 内存问题
-**原因**：视频过长。尝试 `--max-duration 10` 缩短分割时长，或不使用 `--add-titles` 分阶段处理。
+- higher latency and higher token usage
+- for a video around 60 minutes long, the extra latency is typically about **3 to 6 minutes**; the token increase depends on how many candidate clips are reviewed and whether repair and re-review are triggered
+- turn it on when clip quality matters more than speed and cost
+- leave it off when throughput and cost matter more
 
-### 说话人识别不工作
+## 🐛 Troubleshooting
 
-**未找到 WhisperX**：运行 `uv sync --extra speakers` 安装额外依赖。
+### Download fails
+**Cause**: 
+- yt-dlp is too old. YouTube changes frequently, so try refreshing it with `uv lock --upgrade-package yt-dlp && uv sync`.
+- Cookie/authentication issues. In Streamlit, switch `Cookie Mode` to `Browser cookies` or `Cookies file`. In CLI, use `--browser chrome` or `--cookies /path/to/cookies.txt`.
+- YouTube reports `Sign in to confirm you're not a bot` or `LOGIN_REQUIRED`. This usually means cookies are required for this request.
+- If YouTube only exposes image/storyboard formats or reports `Requested format is not available`, OpenClip will auto-try `deno`/`node` as a JS runtime. If needed, install one and pass `--js-runtime node --js-runtime-path /path/to/node` explicitly.
 
-**HuggingFace Token 错误**：检查 `echo $HUGGINGFACE_TOKEN` 是否已设置，并确认已在 HuggingFace 上接受 [pyannote 模型协议](https://huggingface.co/pyannote/speaker-diarization-community-1)。
+### No clips generated
+**Cause**: Missing LLM credentials / endpoint config or analysis failed. Check `echo $QWEN_API_KEY`, `echo $OPENROUTER_API_KEY`, `echo $GLM_API_KEY`, `echo $MINIMAX_API_KEY`, or verify `CUSTOM_OPENAI_BASE_URL` / `CUSTOM_OPENAI_MODEL` are set, then confirm the analysis files exist.
 
-**说话人未被识别（显示 SPEAKER_XX 而非姓名）**：参考音频相似度低于阈值（默认 0.7）。尝试使用更长、更清晰的参考片段（推荐 10–30 秒），确保片段中只有一位说话人。
+### FFmpeg errors
+**Cause**: FFmpeg not installed or not in PATH. Run `ffmpeg -version` to check, install if missing (macOS: `brew install ffmpeg`).
 
-### 中文文本不显示
-**原因**：缺少中文字体。OpenClip 会自动检测 macOS（STHeiti、PingFang）、Windows（宋体、微软雅黑）以及 Linux 上常见的 Noto / WenQuanYi / Source Han 字体；如果都找不到，会直接提示缺少字体而不是继续生成异常文字。Linux 可安装 `fonts-noto-cjk`、`fonts-wqy-zenhei` 或 `adobe-source-han-sans-otc-fonts`。
+### Memory issues
+**Cause**: Very long video. Try `--max-duration 10` for shorter splits, or process without `--add-titles` to reduce memory usage.
 
-### 字幕出现繁体中文
-**建议**：Whisper 有时会输出繁体中文。请先按上文的 [Paraformer 中文本地 ASR](#paraformer-installation) 说明安装 Paraformer 依赖；中文音频会优先走 Paraformer，通常更稳定地产生简体中文字幕。
+### Speaker identification not working
 
-## 🔄 与 AutoClip 的对比
+**WhisperX not found**: Run `uv sync --extra speakers` to install the extra dependencies.
 
-OpenClip 受 [AutoClip](https://github.com/zhouxiaoka/autoclip) 启发，但采用不同设计理念：
+**HuggingFace Token error**: Check `echo $HUGGINGFACE_TOKEN` is set, and confirm you have accepted the [pyannote model agreement](https://huggingface.co/pyannote/speaker-diarization-community-1) on HuggingFace.
 
-| 特性 | OpenClip | AutoClip |
-|------|----------|----------|
-| **代码规模** | ~5K 行 | ~2M 行 (含前端依赖) |
-| **依赖** | Python + FFmpeg | Docker + Redis + PostgreSQL + Celery |
-| **定制性** | 可编辑提示词模板 | 配置文件 |
-| **界面** | Web界面+Agent Skills+命令行 | Web界面 |
-| **部署** | `uv sync` 即用 | Docker容器化 |
+**Speakers not matched (showing SPEAKER_XX instead of names)**: The reference audio similarity is below the threshold (default 0.7). Try a longer, cleaner reference clip (10–30 seconds recommended) with only one speaker throughout.
 
-**OpenClip 特点：** 轻量（5K行代码）、快速启动、提示词可定制、易于维护和二次开发
+### Chinese text not displaying
+**Cause**: Missing Chinese fonts. OpenClip auto-detects common CJK fonts on macOS (STHeiti, PingFang), Windows (SimSun, Microsoft YaHei), and Linux (Noto / WenQuanYi / Source Han). If none are available, it now reports a clear missing-font error instead of silently rendering broken text. On Linux, install `fonts-noto-cjk`, `fonts-wqy-zenhei`, or `adobe-source-han-sans-otc-fonts`.
 
-感谢 [AutoClip](https://github.com/zhouxiaoka/autoclip) 为视频自动化处理做出的贡献。
+### Chinese subtitles appear in Traditional Chinese
+**Suggestion**: Whisper can sometimes output Traditional Chinese. First follow the earlier [Paraformer local Chinese ASR](#paraformer-installation) setup; Chinese audio will prefer Paraformer, which usually produces more stable Simplified Chinese subtitles.
 
-## 🤝 贡献
+## 🔄 Comparison with AutoClip
 
-欢迎PRs！我们希望尽可能保持codebase的轻量化以及可读性：
+OpenClip is inspired by [AutoClip](https://github.com/zhouxiaoka/autoclip) but takes a different approach:
 
-**改进方向**
-- 改进的 AI 分析提示词
-- 性能优化
-- 多模态分析
-- 支持更多视频平台
-- 额外的语言支持
+| Feature | OpenClip | AutoClip |
+|---------|----------|----------|
+| **Code Size** | ~5K lines | ~2M lines (with frontend deps) |
+| **Dependencies** | Python + FFmpeg | Docker + Redis + PostgreSQL + Celery |
+| **Customization** | Editable prompt templates | Configuration files |
+| **Interface** | Web UI + Agent Skills + Command-line | Web UI |
+| **Deployment** | `uv sync` and go | Docker containerized |
 
-## 📞 支持
+**OpenClip Features:** Lightweight (5K lines), fast startup, customizable prompts, 10 title styles, easy to maintain and extend
 
-如有问题或疑问：
-1. 查看控制台输出中的错误消息
-2. 先用短视频测试
-3. 在 GitHub 上提出 issue
-4. 加入我们的 [Discord 社区](https://discord.gg/KsC4Keaq) 讨论交流
+Thanks to [AutoClip](https://github.com/zhouxiaoka/autoclip) for their contributions to video automation.
 
-## ⭐ 喜欢这个项目？
+## 🤝 Contributing
 
-如果这个项目对你有帮助，欢迎在 GitHub 上给我们一个 Star！⭐
+PRs welcome! We aim to keep the codebase lightweight and readable:
 
-你的支持是我们持续改进的动力！
+**Areas for improvement**
+- Improved AI analysis prompts
+- Performance optimizations
+- Multimodal analysis
+- Support for more video platforms
+- Additional language support
 
-## 📄 许可证
+## 📞 Support
 
-本项目采用 MIT 许可证 - 详见 [LICENSE](LICENSE) 文件
+For issues or questions:
+1. Review error messages in console output
+2. Test with a short video first
+3. Open an issue on GitHub
+4. Join our [Discord community](https://discord.gg/KsC4Keaq) for discussions
+
+## ⭐ Enjoying OpenClip?
+
+If this project has been helpful to you, please consider giving us a Star on GitHub! ⭐
+
+Your support motivates us to keep improving!
+
+## 📄 License
+
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details
