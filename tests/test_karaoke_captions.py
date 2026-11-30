@@ -84,7 +84,39 @@ def test_group_words_wraps_cjk_by_display_width():
 
     lines = group_words_into_lines(words, max_chars=8, max_line_seconds=10)
 
-    assert ["".join(w.text for w in line) for line in lines] == ["一二三四", "五六"]
+    assert ["".join(w.text for w in line) for line in lines] == ["一二三", "四五六"]
+
+
+def test_group_words_balances_long_sentence_instead_of_orphaning_last_word():
+    # Real Whisper output from the end-to-end check: greedy wrapping produced
+    # "Today we are testing karaoke" + "captions." on its own line.
+    words = [
+        _w("Today", 2.34, 2.86),
+        _w(" we", 2.86, 3.12),
+        _w(" are", 3.12, 3.24),
+        _w(" testing", 3.24, 3.68),
+        _w(" karaoke", 3.68, 4.18),
+        _w(" captions.", 4.18, 5.02),
+    ]
+
+    lines = group_words_into_lines(words, max_chars=32, max_line_seconds=3.5)
+
+    assert ["".join(w.text for w in line).strip() for line in lines] == [
+        "Today we are testing",
+        "karaoke captions.",
+    ]
+
+
+def test_group_words_keeps_single_overlong_word_on_its_own_line():
+    words = [_w("a", 0.0, 0.1), _w(" supercalifragilistic", 0.1, 0.5), _w(" b", 0.5, 0.6)]
+
+    lines = group_words_into_lines(words, max_chars=10, max_line_seconds=10)
+
+    assert [[w.text.strip() for w in line] for line in lines] == [
+        ["a"],
+        ["supercalifragilistic"],
+        ["b"],
+    ]
 
 
 def test_build_karaoke_text_uses_absolute_grid_and_inserts_gaps():

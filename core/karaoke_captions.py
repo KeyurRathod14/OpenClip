@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import re
 import threading
 from dataclasses import dataclass
@@ -222,33 +223,79 @@ def _join_words(words: Iterable[WordTiming]) -> str:
     return "".join(word.text for word in words).strip()
 
 
+def _split_into_phrases(words: list[WordTiming], max_word_gap: float) -> list[list[WordTiming]]:
+    """Split at sentence ends and at pauses longer than ``max_word_gap``."""
+    phrases: list[list[WordTiming]] = []
+    current: list[WordTiming] = []
+    for word in words:
+        if current:
+            previous = current[-1]
+            long_pause = word.start - previous.end > max_word_gap
+            sentence_end = bool(_SENTENCE_END_RE.search(previous.text.strip()))
+            if long_pause or sentence_end:
+                phrases.append(current)
+                current = []
+        current.append(word)
+    if current:
+        phrases.append(current)
+    return phrases
+
+
+def _split_balanced(words: list[WordTiming], parts: int) -> list[list[WordTiming]]:
+    """Split words into ``parts`` lines of roughly equal display width."""
+    target = display_width(_join_words(words)) / parts
+    lines: list[list[WordTiming]] = []
+    current: list[WordTiming] = []
+    for index, word in enumerate(words):
+        if current and len(lines) < parts - 1:
+            remaining_words = len(words) - index
+            remaining_parts_after_cut = parts - len(lines) - 1
+            current_width = display_width(_join_words(current))
+            extended_width = display_width(_join_words([*current, word]))
+            closer_without_word = abs(extended_width - target) > abs(current_width - target)
+            must_cut = remaining_words <= remaining_parts_after_cut
+            if closer_without_word or must_cut:
+                lines.append(current)
+                current = []
+        current.append(word)
+    lines.append(current)
+    return lines
+
+
 def group_words_into_lines(
     words: list[WordTiming],
     max_chars: int = KARAOKE_MAX_CHARS_PER_LINE,
     max_line_seconds: float = KARAOKE_MAX_LINE_SECONDS,
     max_word_gap: float = KARAOKE_MAX_WORD_GAP_SECONDS,
 ) -> list[list[WordTiming]]:
-    """Split words into short caption lines.
+    """Split words into short, balanced caption lines.
 
-    A new line starts when adding the next word would exceed ``max_chars``
-    (display width) or ``max_line_seconds``, when there is a pause longer than
-    ``max_word_gap``, or after a word that ends a sentence.
+    Words are first split into phrases at sentence ends and pauses longer
+    than ``max_word_gap``. A phrase that is wider than ``max_chars`` (display
+    width) or longer than ``max_line_seconds`` is then divided into the
+    fewest lines of roughly equal width that all fit, so a long sentence
+    becomes "Today we are testing / karaoke captions." rather than leaving a
+    single orphaned word on the last line.
     """
+
+    def fits(line: list[WordTiming]) -> bool:
+        if len(line) == 1:
+            return True  # a single word can't be split further
+        return (
+            display_width(_join_words(line)) <= max_chars
+            and line[-1].end - line[0].start <= max_line_seconds
+        )
+
     lines: list[list[WordTiming]] = []
-    current: list[WordTiming] = []
-    for word in words:
-        if current:
-            previous = current[-1]
-            too_wide = display_width(_join_words([*current, word])) > max_chars
-            too_long = word.end - current[0].start > max_line_seconds
-            long_pause = word.start - previous.end > max_word_gap
-            sentence_end = bool(_SENTENCE_END_RE.search(previous.text.strip()))
-            if too_wide or too_long or long_pause or sentence_end:
-                lines.append(current)
-                current = []
-        current.append(word)
-    if current:
-        lines.append(current)
+    for phrase in _split_into_phrases(words, max_word_gap):
+        width = display_width(_join_words(phrase))
+        duration = phrase[-1].end - phrase[0].start
+        min_parts = max(1, math.ceil(width / max_chars), math.ceil(duration / max_line_seconds))
+        for parts in range(min(min_parts, len(phrase)), len(phrase) + 1):
+            candidate = _split_balanced(phrase, parts)
+            if all(fits(line) for line in candidate):
+                lines.extend(candidate)
+                break
     return lines
 
 
