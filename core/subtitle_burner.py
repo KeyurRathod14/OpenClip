@@ -328,10 +328,21 @@ class SubtitleBurner:
 
     @staticmethod
     def _escape_ffmpeg_filter_value(value: str | Path) -> str:
-        escaped = str(value).replace("\\", "/")
-        for char in (":", "'", "[", "]", ",", ";"):
-            escaped = escaped.replace(char, f"\\{char}")
-        return escaped
+        """Escape a path for use as an option value inside an ffmpeg filtergraph.
+
+        ffmpeg unescapes twice: first the filtergraph parser (``-vf`` /
+        ``-filter_complex``), then the filter's own ``key=value:key=value``
+        option parser. A ':' must survive both, so a Windows drive letter
+        ``C:`` has to become ``C\\\\:`` (two backslashes) — a single backslash
+        is consumed by the graph parser and the option parser then splits on
+        the bare ':'.
+        """
+        text = str(value).replace("\\", "/")
+        # Level 1: the filter's option parser.
+        for char in ("'", ":"):
+            text = text.replace(char, f"\\{char}")
+        # Level 2: the filtergraph parser (also strips one level of backslashes).
+        return "".join(f"\\{char}" if char in "\\'[],;" else char for char in text)
 
     # ------------------------------------------------------------------
     # Public API
