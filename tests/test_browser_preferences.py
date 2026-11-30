@@ -33,6 +33,9 @@ def _default_data():
         "subtitle_style_font_size": "medium",
         "subtitle_style_vertical_position": "bottom",
         "subtitle_style_background_style": "none",
+        "subtitle_caption_mode": "line",
+        "subtitle_karaoke_highlight_color": "yellow",
+        "subtitle_karaoke_effect": "word",
         "generate_cover": True,
         "cookie_mode": "none",
         "cookie_browser": "chrome",
@@ -145,6 +148,39 @@ def test_merge_browser_preferences_invalid_values_fall_back_to_defaults():
     assert merged["max_clips"] == defaults["max_clips"]
     assert merged["clip_length_preset"] == defaults["clip_length_preset"]
     assert merged["generate_clips"] == defaults["generate_clips"]
+
+
+def test_karaoke_preferences_persist_and_invalid_values_fall_back():
+    defaults = _default_data()
+    payload = {
+        "version": 1,
+        "prefs": {
+            "subtitle_caption_mode": "karaoke",
+            "subtitle_karaoke_highlight_color": "cyan",
+            "subtitle_karaoke_effect": "<script>",
+        },
+    }
+
+    merged = merge_browser_preferences(defaults, defaults, payload)
+
+    assert merged["subtitle_caption_mode"] == "karaoke"
+    assert merged["subtitle_karaoke_highlight_color"] == "cyan"
+    assert merged["subtitle_karaoke_effect"] == "word"
+    saved = build_preferences_payload(merged)["prefs"]
+    assert saved["subtitle_caption_mode"] == "karaoke"
+
+
+def test_karaoke_preference_allowlists_match_subtitle_burner():
+    from core.browser_preferences import SAFE_ENUM_FIELDS
+    from core.subtitle_burner import (
+        KARAOKE_HIGHLIGHT_COLORS,
+        SUBTITLE_CAPTION_MODE_OPTIONS,
+        SUBTITLE_KARAOKE_EFFECT_OPTIONS,
+    )
+
+    assert SAFE_ENUM_FIELDS["subtitle_caption_mode"] == SUBTITLE_CAPTION_MODE_OPTIONS
+    assert SAFE_ENUM_FIELDS["subtitle_karaoke_highlight_color"] == set(KARAOKE_HIGHLIGHT_COLORS)
+    assert SAFE_ENUM_FIELDS["subtitle_karaoke_effect"] == SUBTITLE_KARAOKE_EFFECT_OPTIONS
 
 
 def test_cookie_style_unpadded_round_trip_succeeds():
