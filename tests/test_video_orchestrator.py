@@ -93,6 +93,52 @@ def test_skip_transcript_uses_existing_local_subtitle_for_single_part_video(tmp_
     assert expected_subtitle.exists()
 
 
+def test_karaoke_caption_mode_configures_subtitle_burner(tmp_path):
+    orchestrator = VideoOrchestrator(
+        output_dir=str(tmp_path / "output"),
+        skip_analysis=True,
+        generate_clips=False,
+        generate_cover=False,
+        burn_subtitles=True,
+        subtitle_caption_mode="karaoke",
+        subtitle_karaoke_highlight_color="cyan",
+        subtitle_karaoke_effect="fill",
+    )
+
+    config = orchestrator.subtitle_burner.subtitle_style_config
+    assert config.is_karaoke
+    assert config.karaoke_highlight_color == "cyan"
+    assert config.karaoke_effect == "fill"
+
+
+def test_karaoke_caption_mode_drops_subtitle_translation(tmp_path):
+    orchestrator = VideoOrchestrator(
+        output_dir=str(tmp_path / "output"),
+        api_key="test-key",
+        skip_analysis=True,
+        generate_clips=False,
+        generate_cover=False,
+        burn_subtitles=True,
+        subtitle_translation="Simplified Chinese",
+        subtitle_caption_mode="karaoke",
+    )
+
+    assert orchestrator.subtitle_translation is None
+    assert orchestrator.subtitle_burner.client is None
+
+
+def test_line_caption_mode_is_default(tmp_path):
+    orchestrator = VideoOrchestrator(
+        output_dir=str(tmp_path / "output"),
+        skip_analysis=True,
+        generate_clips=False,
+        generate_cover=False,
+        burn_subtitles=True,
+    )
+
+    assert orchestrator.subtitle_burner.subtitle_style_config.caption_mode == "line"
+
+
 def test_custom_openai_requires_model_when_analysis_is_enabled(tmp_path):
     with pytest.raises(ValueError, match="Invalid custom_openai analysis configuration"):
         VideoOrchestrator(

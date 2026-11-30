@@ -25,7 +25,13 @@ from core.insights_analyzer import InsightsAnalyzer
 from core.analysis_coordinator import AnalysisCoordinator
 from core.clip_generator import ClipGenerator
 from core.title_adder import TitleAdder, TITLE_FONT_SIZES
-from core.subtitle_burner import SubtitleBurner, SubtitlePreparationJob, SubtitleStyleConfig
+from core.subtitle_burner import (
+    KARAOKE_HIGHLIGHT_COLORS,
+    SUBTITLE_KARAOKE_EFFECT_OPTIONS,
+    SubtitleBurner,
+    SubtitlePreparationJob,
+    SubtitleStyleConfig,
+)
 from core.cover_image_generator import CoverImageGenerator, COVER_COLORS
 from core.editor import load_manifest, upsert_manifest
 
@@ -87,6 +93,9 @@ class VideoOrchestrator:
                 subtitle_style_vertical_position: str = "bottom",
                 subtitle_style_bilingual_layout: str = "auto",
                 subtitle_style_background_style: str = "none",
+                subtitle_caption_mode: str = "line",
+                subtitle_karaoke_highlight_color: str = "yellow",
+                subtitle_karaoke_effect: str = "word",
                 subtitle_translation_max_workers: int = SUBTITLE_TRANSLATION_MAX_WORKERS,
                 user_intent: Optional[str] = None,
                 agentic_analysis: bool = False,
@@ -118,6 +127,10 @@ class VideoOrchestrator:
             cover_text_location: Text position on cover images (default: "center"). Options: "top", "upper_middle", "bottom", "center"
             cover_fill_color: Color name for cover text fill (default: "yellow"). Options: yellow, red, white, cyan, green, orange, pink, purple, gold, silver
             cover_outline_color: Color name for cover text outline (default: "black"). Options: yellow, red, white, cyan, green, orange, pink, purple, gold, silver, black
+            subtitle_caption_mode: "line" for sentence subtitles, "karaoke" for word-by-word
+                highlighted captions (re-transcribes each clip with Whisper word timestamps)
+            subtitle_karaoke_highlight_color: Highlight colour for karaoke captions
+            subtitle_karaoke_effect: "word" (instant per-word highlight) or "fill" (sweep)
         """
 
 
@@ -234,23 +247,39 @@ class VideoOrchestrator:
             logger.info("🎨 Title adding: disabled")
 
         if burn_subtitles:
+            subtitle_style_config = SubtitleStyleConfig(
+                preset=subtitle_style_preset,
+                font_size=subtitle_style_font_size,
+                vertical_position=subtitle_style_vertical_position,
+                bilingual_layout=subtitle_style_bilingual_layout,
+                background_style=subtitle_style_background_style,
+                caption_mode=subtitle_caption_mode,
+                karaoke_highlight_color=subtitle_karaoke_highlight_color,
+                karaoke_effect=subtitle_karaoke_effect,
+            ).normalized()
+            if subtitle_style_config.is_karaoke and subtitle_translation:
+                logger.warning(
+                    "🎤 Karaoke captions show the spoken language only; "
+                    f"--subtitle-translation '{subtitle_translation}' will be ignored"
+                )
+                subtitle_translation = None
             self.subtitle_burner = SubtitleBurner(
                 api_key=api_key if subtitle_translation else None,
                 provider=llm_provider,
                 model=self.llm_model,
                 base_url=self.llm_base_url,
                 enable_llm=bool(subtitle_translation),
-                subtitle_style_config=SubtitleStyleConfig(
-                    preset=subtitle_style_preset,
-                    font_size=subtitle_style_font_size,
-                    vertical_position=subtitle_style_vertical_position,
-                    bilingual_layout=subtitle_style_bilingual_layout,
-                    background_style=subtitle_style_background_style,
-                ),
+                subtitle_style_config=subtitle_style_config,
                 subtitle_translation_max_workers=self.subtitle_translation_max_workers,
             )
             self.subtitle_translation = subtitle_translation
-            if subtitle_translation:
+            if subtitle_style_config.is_karaoke:
+                logger.info(
+                    "🎤 Subtitle burning: enabled (karaoke captions, "
+                    f"highlight: {subtitle_style_config.karaoke_highlight_color}, "
+                    f"effect: {subtitle_style_config.karaoke_effect})"
+                )
+            elif subtitle_translation:
                 logger.info(f"🌏 Subtitle burning: enabled (original + {subtitle_translation})")
             else:
                 logger.info("🌏 Subtitle burning: enabled (original only)")
@@ -1372,6 +1401,17 @@ Note: Set the API key environment variable for your selected provider when requi
                        help='Translate subtitles to this language before burning '
                             '(e.g. "Simplified Chinese"). Both original and translated tracks are burned. '
                             'Requires --burn-subtitles and any provider credentials/configuration needed by the selected LLM.')
+    parser.add_argument('--karaoke-captions', action='store_true',
+                       help='Burn word-by-word highlighted (karaoke) captions instead of sentence subtitles. '
+                            'Implies --burn-subtitles. Each clip is re-transcribed with Whisper word timestamps '
+                            '(model: KARAOKE_WHISPER_MODEL env var, default base); not combined with --subtitle-translation.')
+    parser.add_argument('--karaoke-color', default='yellow',
+                       choices=sorted(KARAOKE_HIGHLIGHT_COLORS.keys()),
+                       help='Highlight colour for --karaoke-captions (default: yellow)')
+    parser.add_argument('--karaoke-effect', default='word',
+                       choices=sorted(SUBTITLE_KARAOKE_EFFECT_OPTIONS),
+                       help='Karaoke highlight effect: "word" lights up each word as it starts, '
+                            '"fill" sweeps across each word while it is spoken (default: word)')
     parser.add_argument('--subtitle-translation-workers', type=int, default=SUBTITLE_TRANSLATION_MAX_WORKERS,
                        help=f'Maximum parallel subtitle translation LLM calls per video (default: {SUBTITLE_TRANSLATION_MAX_WORKERS}). '
                             'Only applies when --subtitle-translation is set.')
@@ -1438,13 +1478,16 @@ Note: Set the API key environment variable for your selected provider when requi
         cover_outline_color=parse_rgb_color(args.cover_outline_color),
         enable_diarization=args.speaker_references is not None,
         speaker_references_dir=args.speaker_references,
-        burn_subtitles=args.burn_subtitles,
+        burn_subtitles=args.burn_subtitles or args.karaoke_captions,
         subtitle_translation=args.subtitle_translation,
         subtitle_style_preset="default",
         subtitle_style_font_size="medium",
         subtitle_style_vertical_position="bottom",
         subtitle_style_bilingual_layout="auto",
         subtitle_style_background_style="none",
+        subtitle_caption_mode="karaoke" if args.karaoke_captions else "line",
+        subtitle_karaoke_highlight_color=args.karaoke_color,
+        subtitle_karaoke_effect=args.karaoke_effect,
         subtitle_translation_max_workers=args.subtitle_translation_workers,
         user_intent=args.user_intent,
         agentic_analysis=args.agentic_analysis,
