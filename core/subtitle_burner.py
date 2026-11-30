@@ -40,6 +40,13 @@ from core.config import (
     SUBTITLE_TRANSLATION_MAX_WORKERS,
 )
 from core.font_utils import build_missing_font_message, find_best_font
+from core.karaoke_captions import (
+    KARAOKE_EFFECT_TAGS,
+    KaraokeEvent,
+    WordTiming,
+    WordTimingExtractor,
+    build_karaoke_events,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -48,6 +55,7 @@ logger = logging.getLogger(__name__)
 #   "[SPEAKER_01] >> text"  →  "text"
 _SPEAKER_TAG_RE = re.compile(r"^\[.*?\]\s*(?:>>\s*)?", re.UNICODE)
 _CJK_RE = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]")
+_KANA_RE = re.compile(r"[\u3040-\u30ff]")
 
 
 ASS_PLAY_RES_X = 1920
@@ -68,6 +76,21 @@ SUBTITLE_VERTICAL_POSITION_PRESETS = {
 
 SUBTITLE_BILINGUAL_LAYOUT_OPTIONS = {"auto", "original_only", "bilingual"}
 SUBTITLE_BACKGROUND_STYLE_OPTIONS = {"none", "light_box", "solid_box"}
+
+# "line": classic sentence-level subtitles from the clip's SRT.
+# "karaoke": word-by-word highlighted captions from Whisper word timestamps.
+SUBTITLE_CAPTION_MODE_OPTIONS = {"line", "karaoke"}
+SUBTITLE_KARAOKE_EFFECT_OPTIONS = set(KARAOKE_EFFECT_TAGS)
+
+# ASS colours are &HAABBGGRR.
+KARAOKE_HIGHLIGHT_COLORS = {
+    "yellow": "&H0000E6FF",
+    "green": "&H0076E600",
+    "cyan": "&H00FFFF00",
+    "pink": "&H00B469FF",
+    "orange": "&H0000A5FF",
+    "red": "&H003C3CFF",
+}
 
 
 @dataclass(frozen=True)
@@ -126,6 +149,13 @@ class SubtitleStyleConfig:
     vertical_position: str = "bottom"
     bilingual_layout: str = "auto"
     background_style: str = "none"
+    caption_mode: str = "line"
+    karaoke_highlight_color: str = "yellow"
+    karaoke_effect: str = "word"
+
+    @property
+    def is_karaoke(self) -> bool:
+        return self.normalized().caption_mode == "karaoke"
 
     def normalized(self) -> "SubtitleStyleConfig":
         return SubtitleStyleConfig(
@@ -146,6 +176,21 @@ class SubtitleStyleConfig:
                 if self.background_style in SUBTITLE_BACKGROUND_STYLE_OPTIONS
                 else "none"
             ),
+            caption_mode=(
+                self.caption_mode
+                if self.caption_mode in SUBTITLE_CAPTION_MODE_OPTIONS
+                else "line"
+            ),
+            karaoke_highlight_color=(
+                self.karaoke_highlight_color
+                if self.karaoke_highlight_color in KARAOKE_HIGHLIGHT_COLORS
+                else "yellow"
+            ),
+            karaoke_effect=(
+                self.karaoke_effect
+                if self.karaoke_effect in SUBTITLE_KARAOKE_EFFECT_OPTIONS
+                else "word"
+            ),
         )
 
     @classmethod
@@ -158,6 +203,9 @@ class SubtitleStyleConfig:
             vertical_position=payload.get("vertical_position", "bottom"),
             bilingual_layout=payload.get("bilingual_layout", "auto"),
             background_style=payload.get("background_style", "none"),
+            caption_mode=payload.get("caption_mode", "line"),
+            karaoke_highlight_color=payload.get("karaoke_highlight_color", "yellow"),
+            karaoke_effect=payload.get("karaoke_effect", "word"),
         ).normalized()
 
     def to_dict(self) -> dict:
@@ -168,6 +216,9 @@ class SubtitleStyleConfig:
             "vertical_position": normalized.vertical_position,
             "bilingual_layout": normalized.bilingual_layout,
             "background_style": normalized.background_style,
+            "caption_mode": normalized.caption_mode,
+            "karaoke_highlight_color": normalized.karaoke_highlight_color,
+            "karaoke_effect": normalized.karaoke_effect,
         }
 
 
@@ -199,9 +250,13 @@ class SubtitleBurner:
         subtitle_style_config: SubtitleStyleConfig | None = None,
         subtitle_translation_max_workers: int = SUBTITLE_TRANSLATION_MAX_WORKERS,
         subtitle_translation_launch_stagger_seconds: float = SUBTITLE_TRANSLATION_LAUNCH_STAGGER_SECONDS,
+        word_timing_extractor: WordTimingExtractor | None = None,
     ):
         self.model = model  # None → each client uses its config default
         self.subtitle_style_config = (subtitle_style_config or SubtitleStyleConfig()).normalized()
+        # Created lazily so line-mode runs never import or load Whisper.
+        self._word_timing_extractor = word_timing_extractor
+        self._karaoke_translation_warning_logged = False
         self.subtitle_translation_max_workers = max(1, int(subtitle_translation_max_workers))
         self.subtitle_translation_launch_stagger_seconds = max(
             0.0,
@@ -408,6 +463,7 @@ class SubtitleBurner:
                 subtitle_translation,
                 translated_srt_path=job.translated_srt_path,
                 translated_output_path=job.translated_output_path,
+                video_path=job.mp4,
             )
             return SubtitlePreparationResult(job=job, ok=ok)
         except Exception as exc:
@@ -502,6 +558,7 @@ class SubtitleBurner:
         subtitle_translation: str = None,
         translated_srt_path: Path | None = None,
         translated_output_path: Path | None = None,
+        video_path: Path | None = None,
     ) -> bool:
         """
         Write an ASS subtitle file for a single clip.
@@ -513,12 +570,20 @@ class SubtitleBurner:
             subtitle_translation: If set, translate and include a second track.
             translated_srt_path: Existing translated sidecar to use if available.
             translated_output_path: Destination to persist newly generated translated subtitles.
+            video_path: The clip video. Required for karaoke captions, which
+                derive word timings from the clip's own audio. Without it,
+                karaoke mode falls back to line subtitles.
 
         Returns True on success, False if the SRT is empty.
         """
         segments = self._parse_srt(srt_path)
         if not segments:
             return False
+        if self.subtitle_style_config.is_karaoke:
+            karaoke_ass = self._try_generate_karaoke_ass(video_path, segments, subtitle_translation)
+            if karaoke_ass is not None:
+                ass_path.write_text(karaoke_ass, encoding="utf-8")
+                return True
         translated = None
         if translated_srt_path and Path(translated_srt_path).exists():
             translated = self._parse_srt(Path(translated_srt_path))
@@ -575,7 +640,13 @@ class SubtitleBurner:
             background_path = tmpdir_path / "preview_background.png"
             ass_path = tmpdir_path / "preview.ass"
             self._create_preview_background(background_path)
-            ass_path.write_text(self._generate_ass(segments, translated), encoding="utf-8")
+            if self.subtitle_style_config.is_karaoke:
+                # The preview frame is taken at 0.5s, so the first few words
+                # appear highlighted and the rest in the normal colour.
+                ass_content = self._generate_karaoke_ass(self._preview_words(original_text))
+            else:
+                ass_content = self._generate_ass(segments, translated)
+            ass_path.write_text(ass_content, encoding="utf-8")
             return self._render_ass_preview(background_path, ass_path, output_path)
 
     # ------------------------------------------------------------------
@@ -599,6 +670,7 @@ class SubtitleBurner:
             subtitle_translation,
             translated_srt_path=translated_srt_path,
             translated_output_path=translated_output_path,
+            video_path=mp4,
         )
         if not ok:
             logger.warning(f"  Skipping {mp4.name}: no subtitle segments found")
@@ -843,7 +915,12 @@ class SubtitleBurner:
             f"{preset.outline},{shadow},{ASS_ALIGNMENT_BOTTOM_CENTER},10,10,{layout['translation_margin']},1"
         )
 
-        header = "\n".join(
+        header = self._ass_script_header([original_style, translation_style])
+        return header, show_translation
+
+    @staticmethod
+    def _ass_script_header(styles: list[str]) -> str:
+        return "\n".join(
             [
                 "[Script Info]",
                 "ScriptType: v4.00+",
@@ -853,14 +930,117 @@ class SubtitleBurner:
                 "",
                 "[V4+ Styles]",
                 "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
-                original_style,
-                translation_style,
+                *styles,
                 "",
                 "[Events]",
                 "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
             ]
         )
-        return header, show_translation
+
+    # ------------------------------------------------------------------
+    # Karaoke captions
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _seconds_to_ass_time(seconds: float) -> str:
+        """Convert seconds to ASS time 'H:MM:SS.cc'."""
+        total_cs = max(0, int(round(seconds * 100)))
+        hours, rest = divmod(total_cs, 360000)
+        minutes, rest = divmod(rest, 6000)
+        secs, cs = divmod(rest, 100)
+        return f"{hours}:{minutes:02d}:{secs:02d}.{cs:02d}"
+
+    @staticmethod
+    def _karaoke_language_hint(segments: list) -> str | None:
+        """Hint Whisper towards Chinese (simplified script prompt) when the
+        clip's SRT is Chinese; otherwise let Whisper auto-detect."""
+        text = " ".join(seg["text"] for seg in segments)
+        if _CJK_RE.search(text) and not _KANA_RE.search(text):
+            return "zh"
+        return None
+
+    def _get_word_timing_extractor(self) -> WordTimingExtractor:
+        if self._word_timing_extractor is None:
+            self._word_timing_extractor = WordTimingExtractor()
+        return self._word_timing_extractor
+
+    def _try_generate_karaoke_ass(
+        self,
+        video_path: Path | None,
+        segments: list,
+        subtitle_translation: str | None,
+    ) -> str | None:
+        """Return karaoke ASS content, or None to fall back to line subtitles."""
+        if video_path is None or not Path(video_path).exists():
+            logger.warning("  Karaoke captions need the clip video; using line subtitles instead")
+            return None
+        video_path = Path(video_path)
+        if subtitle_translation and not self._karaoke_translation_warning_logged:
+            logger.warning(
+                "  Karaoke captions show the spoken language only; "
+                "subtitle translation is skipped in karaoke mode"
+            )
+            self._karaoke_translation_warning_logged = True
+        try:
+            words = self._get_word_timing_extractor().get_words(
+                video_path,
+                language=self._karaoke_language_hint(segments),
+            )
+        except Exception as exc:
+            logger.warning(
+                f"  Word timing failed for {video_path.name} ({exc}); using line subtitles instead"
+            )
+            return None
+        if not words:
+            logger.warning(
+                f"  No words detected in {video_path.name}; using line subtitles instead"
+            )
+            return None
+        return self._generate_karaoke_ass(words)
+
+    def _generate_karaoke_ass(self, words: list[WordTiming]) -> str:
+        """Build an ASS file whose lines highlight each word as it is spoken.
+
+        ASS karaoke tags fill text from SecondaryColour (not yet spoken) to
+        PrimaryColour (spoken), so the highlight colour goes in Primary and
+        the preset's normal text colour in Secondary.
+        """
+        config = self.subtitle_style_config
+        layout, _ = self._resolve_ass_layout(None)
+        preset = layout["preset"]
+        use_cjk_font = any(self._contains_cjk(word.text) for word in words)
+        font_name, _ = self._resolve_ass_font("zh" if use_cjk_font else "default")
+        highlight_color = KARAOKE_HIGHLIGHT_COLORS[config.karaoke_highlight_color]
+        karaoke_style = (
+            "Style: Karaoke,"
+            f"{font_name},{layout['font_size']},{highlight_color},{preset.original_color},"
+            f"{layout['outline_color']},{layout['back_color']},{preset.bold},0,0,0,"
+            f"100,100,0,0,{layout['border_style']},"
+            f"{preset.outline},{layout['shadow']},{ASS_ALIGNMENT_BOTTOM_CENTER},10,10,"
+            f"{layout['translation_margin']},1"
+        )
+        boxed_style = layout["border_style"] == 3
+        lines = [self._ass_script_header([karaoke_style])]
+        events: list[KaraokeEvent] = build_karaoke_events(words, effect=config.karaoke_effect)
+        for event in events:
+            text = rf"\h{event.text}\h" if boxed_style else event.text
+            lines.append(
+                f"Dialogue: 0,{self._seconds_to_ass_time(event.start)},"
+                f"{self._seconds_to_ass_time(event.end)},Karaoke,,0,0,0,,{text}"
+            )
+        return "\n".join(lines) + "\n"
+
+    @staticmethod
+    def _preview_words(text: str, seconds_per_word: float = 0.2) -> list[WordTiming]:
+        """Synthetic word timings for the static style preview."""
+        tokens = text.split(" ") if " " in text.strip() else list(text.strip())
+        separator = " " if " " in text.strip() else ""
+        words = []
+        for index, token in enumerate(token for token in tokens if token):
+            prefix = separator if index else ""
+            start = index * seconds_per_word
+            words.append(WordTiming(text=prefix + token, start=start, end=start + seconds_per_word))
+        return words
 
     def _generate_ass(self, segments: list, translated: list = None) -> str:
         """Build full ASS file content. Includes translation track if provided."""
