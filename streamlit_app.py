@@ -35,7 +35,7 @@ from core.browser_session import (
     reset_browser_state,
 )
 from core.file_string_utils import FileStringUtils
-from core.subtitle_burner import SubtitleBurner, SubtitleStyleConfig
+from core.subtitle_burner import KARAOKE_HIGHLIGHT_COLORS, SubtitleBurner, SubtitleStyleConfig
 # Import the video orchestrator
 from video_orchestrator import VideoOrchestrator
 from core.video_utils import VideoFileValidator
@@ -121,6 +121,9 @@ def render_subtitle_style_preview(
     background_style: str,
     subtitle_translation: Optional[str],
     ui_language: str,
+    caption_mode: str = "line",
+    karaoke_highlight_color: str = "yellow",
+    karaoke_effect: str = "word",
 ) -> bytes | None:
     sample_original = (
         "这是一行原字幕预览效果。"
@@ -139,6 +142,9 @@ def render_subtitle_style_preview(
             vertical_position=vertical_position,
             bilingual_layout="auto",
             background_style=background_style,
+            caption_mode=caption_mode,
+            karaoke_highlight_color=karaoke_highlight_color,
+            karaoke_effect=karaoke_effect,
         )
     )
     with tempfile.TemporaryDirectory() as tmpdir:
@@ -273,6 +279,11 @@ TRANSLATIONS = {
         'subtitle_style_font_size': 'Subtitle Size',
         'subtitle_style_vertical_position': 'Vertical Position',
         'subtitle_style_background_style': 'Background Style',
+        'subtitle_caption_mode': 'Caption Mode',
+        'subtitle_caption_mode_help': 'Karaoke highlights each word as it is spoken (TikTok/Reels style). Each clip is re-transcribed with Whisper for word timings, which adds processing time.',
+        'subtitle_karaoke_highlight_color': 'Highlight Color',
+        'subtitle_karaoke_effect': 'Highlight Effect',
+        'subtitle_karaoke_translation_note': 'Karaoke captions show the spoken language only, so subtitle translation is turned off.',
         'subtitle_preview': 'Subtitle Preview',
         'subtitle_preview_help': 'Preview uses a built-in 1920x1080 sample background and the same ASS styling path as final burning.',
         'subtitle_preview_failed': 'Preview could not be rendered. Please verify ffmpeg with libass is available.',
@@ -391,6 +402,11 @@ TRANSLATIONS = {
         'subtitle_style_font_size': '字幕大小',
         'subtitle_style_vertical_position': '垂直位置',
         'subtitle_style_background_style': '背景样式',
+        'subtitle_caption_mode': '字幕模式',
+        'subtitle_caption_mode_help': '卡拉OK模式会在说出每个词时高亮该词（抖音/Reels 风格）。每个片段会用 Whisper 重新转写以获取逐词时间，处理时间会增加。',
+        'subtitle_karaoke_highlight_color': '高亮颜色',
+        'subtitle_karaoke_effect': '高亮效果',
+        'subtitle_karaoke_translation_note': '卡拉OK字幕只显示原语言，因此已关闭字幕翻译。',
         'subtitle_preview': '字幕预览',
         'subtitle_preview_help': '预览使用内置 1920x1080 示例背景，并复用最终字幕烧录的 ASS 样式路径。',
         'subtitle_preview_failed': '字幕预览生成失败，请确认 ffmpeg 已包含 libass。',
@@ -452,6 +468,9 @@ DEFAULT_DATA = {
     'subtitle_style_font_size': 'medium',
     'subtitle_style_vertical_position': 'bottom',
     'subtitle_style_background_style': 'none',
+    'subtitle_caption_mode': 'line',
+    'subtitle_karaoke_highlight_color': 'yellow',
+    'subtitle_karaoke_effect': 'word',
     'generate_cover': True,
     # Other form elements
     'input_type': INPUT_TYPE_URL,
@@ -1032,20 +1051,75 @@ with st.sidebar:
         st.markdown(f"**{t['subtitle_style_section']}**")
         st.caption(t['subtitle_style_help'])
 
-        # Map display labels to API values
-        subtitle_lang_options = [t['subtitle_translation_none'], '中文', 'English']
-        subtitle_lang_values = [None, 'Simplified Chinese', 'English']
-        current_val = data.get('subtitle_translation', None)
-        current_idx = subtitle_lang_values.index(current_val) if current_val in subtitle_lang_values else 0
-        subtitle_lang_label = st.selectbox(
-            t['subtitle_translation'],
-            options=subtitle_lang_options,
-            index=current_idx,
-            help=t['subtitle_translation_help'],
-            key=f"subtitle_translation_{st.session_state.reset_counter}"
+        caption_mode_values = ['line', 'karaoke']
+        caption_mode_labels = {
+            'en': {'line': 'Line (sentence subtitles)', 'karaoke': 'Karaoke (word-by-word highlight)'},
+            'zh': {'line': '整句字幕', 'karaoke': '卡拉OK（逐词高亮）'},
+        }
+        subtitle_caption_mode = st.selectbox(
+            t['subtitle_caption_mode'],
+            options=caption_mode_values,
+            index=caption_mode_values.index(data.get('subtitle_caption_mode', 'line'))
+            if data.get('subtitle_caption_mode', 'line') in caption_mode_values else 0,
+            format_func=lambda value: caption_mode_labels[current_lang][value],
+            help=t['subtitle_caption_mode_help'],
+            key=f"subtitle_caption_mode_{st.session_state.reset_counter}"
         )
-        subtitle_translation = subtitle_lang_values[subtitle_lang_options.index(subtitle_lang_label)]
-        data['subtitle_translation'] = subtitle_translation
+        data['subtitle_caption_mode'] = subtitle_caption_mode
+
+        if subtitle_caption_mode == 'karaoke':
+            karaoke_color_values = list(KARAOKE_HIGHLIGHT_COLORS.keys())
+            karaoke_color_labels = {
+                'en': {value: value.capitalize() for value in karaoke_color_values},
+                'zh': {
+                    'yellow': '黄色', 'green': '绿色', 'cyan': '青色',
+                    'pink': '粉色', 'orange': '橙色', 'red': '红色',
+                },
+            }
+            karaoke_effect_values = ['word', 'fill']
+            karaoke_effect_labels = {
+                'en': {'word': 'Word pop (instant)', 'fill': 'Sweep (fills while spoken)'},
+                'zh': {'word': '逐词点亮', 'fill': '逐字扫过'},
+            }
+            subtitle_karaoke_highlight_color = st.selectbox(
+                t['subtitle_karaoke_highlight_color'],
+                options=karaoke_color_values,
+                index=karaoke_color_values.index(data.get('subtitle_karaoke_highlight_color', 'yellow'))
+                if data.get('subtitle_karaoke_highlight_color', 'yellow') in karaoke_color_values else 0,
+                format_func=lambda value: karaoke_color_labels[current_lang].get(value, value),
+                key=f"subtitle_karaoke_highlight_color_{st.session_state.reset_counter}"
+            )
+            subtitle_karaoke_effect = st.selectbox(
+                t['subtitle_karaoke_effect'],
+                options=karaoke_effect_values,
+                index=karaoke_effect_values.index(data.get('subtitle_karaoke_effect', 'word'))
+                if data.get('subtitle_karaoke_effect', 'word') in karaoke_effect_values else 0,
+                format_func=lambda value: karaoke_effect_labels[current_lang][value],
+                key=f"subtitle_karaoke_effect_{st.session_state.reset_counter}"
+            )
+            data['subtitle_karaoke_highlight_color'] = subtitle_karaoke_highlight_color
+            data['subtitle_karaoke_effect'] = subtitle_karaoke_effect
+            subtitle_translation = None
+            data['subtitle_translation'] = None
+            st.caption(t['subtitle_karaoke_translation_note'])
+        else:
+            subtitle_karaoke_highlight_color = data.get('subtitle_karaoke_highlight_color', 'yellow')
+            subtitle_karaoke_effect = data.get('subtitle_karaoke_effect', 'word')
+
+            # Map display labels to API values
+            subtitle_lang_options = [t['subtitle_translation_none'], '中文', 'English']
+            subtitle_lang_values = [None, 'Simplified Chinese', 'English']
+            current_val = data.get('subtitle_translation', None)
+            current_idx = subtitle_lang_values.index(current_val) if current_val in subtitle_lang_values else 0
+            subtitle_lang_label = st.selectbox(
+                t['subtitle_translation'],
+                options=subtitle_lang_options,
+                index=current_idx,
+                help=t['subtitle_translation_help'],
+                key=f"subtitle_translation_{st.session_state.reset_counter}"
+            )
+            subtitle_translation = subtitle_lang_values[subtitle_lang_options.index(subtitle_lang_label)]
+            data['subtitle_translation'] = subtitle_translation
 
         subtitle_preset_values = ['default', 'clean', 'high_contrast', 'stream']
         subtitle_preset_labels = {
@@ -1122,6 +1196,9 @@ with st.sidebar:
             subtitle_style_background_style,
             subtitle_translation,
             current_lang,
+            subtitle_caption_mode,
+            subtitle_karaoke_highlight_color,
+            subtitle_karaoke_effect,
         )
         if preview_bytes:
             st.image(preview_bytes, caption=t['subtitle_preview'], width='stretch')
@@ -1134,6 +1211,7 @@ with st.sidebar:
         data['subtitle_style_font_size'] = 'medium'
         data['subtitle_style_vertical_position'] = 'bottom'
         data['subtitle_style_background_style'] = 'none'
+        data['subtitle_caption_mode'] = 'line'
 
     with st.expander(t['advanced_options']):
         add_titles = st.checkbox(
@@ -1300,6 +1378,9 @@ def process_video_worker(job, progress_callback):
         subtitle_style_vertical_position=options.get('subtitle_style_vertical_position', 'bottom'),
         subtitle_style_bilingual_layout='auto',
         subtitle_style_background_style=options.get('subtitle_style_background_style', 'none'),
+        subtitle_caption_mode=options.get('subtitle_caption_mode', 'line'),
+        subtitle_karaoke_highlight_color=options.get('subtitle_karaoke_highlight_color', 'yellow'),
+        subtitle_karaoke_effect=options.get('subtitle_karaoke_effect', 'word'),
         mode=options.get('mode', 'engaging_moments'),
         user_intent=options.get('user_intent') or None,
         agentic_analysis=options.get('agentic_analysis', False),
@@ -1639,6 +1720,9 @@ if process_clicked:
             'subtitle_style_font_size': data.get('subtitle_style_font_size', 'medium'),
             'subtitle_style_vertical_position': data.get('subtitle_style_vertical_position', 'bottom'),
             'subtitle_style_background_style': data.get('subtitle_style_background_style', 'none'),
+            'subtitle_caption_mode': data.get('subtitle_caption_mode', 'line') if burn_subtitles else 'line',
+            'subtitle_karaoke_highlight_color': data.get('subtitle_karaoke_highlight_color', 'yellow'),
+            'subtitle_karaoke_effect': data.get('subtitle_karaoke_effect', 'word'),
             'user_intent': user_intent or None,
             'agentic_analysis': agentic_analysis,
             'owner_session_id': current_owner_session_id,

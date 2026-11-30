@@ -133,40 +133,47 @@ def test_prepare_ass_for_clip_persists_generated_translated_sidecar(tmp_path, mo
     assert "你好" in translated_srt.read_text(encoding="utf-8")
 
 
-def test_build_ass_filter_value_includes_fontsdir(monkeypatch, tmp_path):
+def test_build_ass_filter_value_includes_fontsdir(monkeypatch):
     monkeypatch.setattr(
         SubtitleBurner,
         "_resolve_ass_font",
         classmethod(lambda cls, language: ("DejaVu Sans", "/tmp/fonts")),
     )
 
-    filter_value = SubtitleBurner.build_ass_filter_value(tmp_path / "clip.ass", language="en")
+    filter_value = SubtitleBurner.build_ass_filter_value("/tmp/clips/clip.ass", language="en")
 
-    assert filter_value == f"ass={tmp_path / 'clip.ass'}:fontsdir=/tmp/fonts"
+    assert filter_value == "ass=/tmp/clips/clip.ass:fontsdir=/tmp/fonts"
 
 
-def test_build_ass_filter_value_omits_fontsdir_when_unavailable(monkeypatch, tmp_path):
+def test_build_ass_filter_value_omits_fontsdir_when_unavailable(monkeypatch):
     monkeypatch.setattr(
         SubtitleBurner,
         "_resolve_ass_font",
         classmethod(lambda cls, language: ("Arial", None)),
     )
 
-    filter_value = SubtitleBurner.build_ass_filter_value(tmp_path / "clip.ass", language="en")
+    filter_value = SubtitleBurner.build_ass_filter_value("/tmp/clips/clip.ass", language="en")
 
-    assert filter_value == f"ass={tmp_path / 'clip.ass'}"
+    assert filter_value == "ass=/tmp/clips/clip.ass"
 
 
-def test_build_ass_filter_value_escapes_filter_special_chars(monkeypatch, tmp_path):
+def test_build_ass_filter_value_escapes_filter_special_chars(monkeypatch):
     monkeypatch.setattr(
         SubtitleBurner,
         "_resolve_ass_font",
-        classmethod(lambda cls, language: ("DejaVu Sans", "C:/Windows/Fonts")),
+        classmethod(lambda cls, language: ("DejaVu Sans", "C:\\Windows\\Fonts")),
     )
 
-    filter_value = SubtitleBurner.build_ass_filter_value(tmp_path / "clip.ass", language="en")
+    filter_value = SubtitleBurner.build_ass_filter_value(
+        "C:\\clips\\it's [1],a;b.ass", language="en"
+    )
 
-    assert "fontsdir=C\\:/Windows/Fonts" in filter_value
+    # ':' and "'" are escaped for both the option parser and the filtergraph
+    # parser (two backslashes); graph-only specials get one backslash.
+    assert filter_value == (
+        "ass=C\\\\:/clips/it\\\\\\'s \\[1\\]\\,a\\;b.ass"
+        ":fontsdir=C\\\\:/Windows/Fonts"
+    )
 
 
 def test_font_family_from_path_uses_primary_family_name(monkeypatch):
